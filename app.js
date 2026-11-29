@@ -280,10 +280,97 @@
   }
 
   /**
+   * 要求値5以上の単一要求か。
+   * 素の能力の上限は4（常世）なので、座敷ボーナスのない部屋では誰も届かない。
+   * 複合要求（3＆3など）は対象外。
+   */
+  function isHighSingleStatVisitor(visitor) {
+    const reqs = getVisitorRequirements(visitor);
+    if (reqs.length !== 1) return false;
+    return (reqs[0].value || 0) >= 5;
+  }
+
+  function highReqStat(visitor) {
+    return getVisitorRequirements(visitor)[0].stat;
+  }
+
+  /** bonusStat がその属性の座敷インデックス（到達可能な部屋） */
+  function roomsMatchingStat(stat) {
+    const indexes = [];
+    DATA.rooms.forEach((room, index) => {
+      if (room.bonusStat === stat) indexes.push(index);
+    });
+    return indexes;
+  }
+
+  /**
+   * 夜ごとの重み。抽選対象の絞り込みは drawVisitorsForNight 側。
+   */
+  function visitorDrawWeight(visitor, nightNumber) {
+    const tier = visitor.tier || "early";
+    if (nightNumber <= 2) {
+      return 1; // 序盤はearlyのみ均等抽選
+    }
+    if (nightNumber === 3) {
+      if (tier === "early") return 3.5;
+      if (tier === "mid") return 4;
+      return 2.5; // 複合要求（3&3）
+    }
+    if (nightNumber === 4) {
+      if (tier === "early") return 2.5;
+      if (tier === "mid") return 4;
+      return 4.5; // high
+    }
+    if (tier === "early") return 1.5;
+    if (tier === "mid") return 3.5;
+    return 6; // high
+  }
+
+  /**
+   * 抽選順（＝従来の座敷割り当て）を保ったまま、要求5の客だけ対応する座敷へ入れ替える。
+   * 追加の乱数は使わないので、手札ドロー以降の乱数系列は従来どおり。
+   */
+  function arrangeHighReqVisitors(selected) {
+    if (!DATA.config.matchHighReqToRoom) return selected;
+    const placed = selected.slice();
+    const roomCount = Math.min(placed.length, DATA.rooms.length);
+
+    const matchingIndexes = (visitor) => {
+      if (!isHighSingleStatVisitor(visitor)) return null;
+      return roomsMatchingStat(highReqStat(visitor)).filter((index) => index < roomCount);
+    };
+
+    const isPlacedCorrectly = (visitor, index) => {
+      const options = matchingIndexes(visitor);
+      if (options === null) return true;
+      return options.includes(index);
+    };
+
+    for (let guard = 0; guard < roomCount * roomCount; guard++) {
+      const from = placed.findIndex((visitor, index) => index < roomCount && !isPlacedCorrectly(visitor, index));
+      if (from === -1) break;
+      const options = matchingIndexes(placed[from]) || [];
+      // すでに正しく座っている難客は追い出さない。空いている、または別の客がいる座敷と入れ替える。
+      const target = options.find((index) => {
+        const occupantOptions = matchingIndexes(placed[index]);
+        return occupantOptions === null || !occupantOptions.includes(index);
+      });
+      if (target === undefined) break;
+      const displaced = placed[target];
+      placed[target] = placed[from];
+      placed[from] = displaced;
+    }
+
+    return placed;
+  }
+
+  /**
    * 夜の進行度に応じた重み付けで来訪者（迷い人）を3部屋分抽選する
    * ・第一夜〜第二夜（序盤）：要求値2〜3の単一要求（early）のみ出現（要求4以上・複合要求は出現しない）
    * ・第三夜（中盤）：要求値4（mid）や複合要求（3＆3）が解禁（要求値5の難客はまだ出現しない）
    * ・第四夜〜第五夜（終盤）：要求値5の難客も含めすべて出現
+   *   matchHighReqToRoom が真のとき、要求値5以上の単一要求は対応する座敷にだけ置く。
+   *   同じ座敷を必要とする難客が同じ夜に複数出ないよう、枠が埋まった属性は重み0にする。
    */
   function drawVisitorsForNight(nightNumber) {
     const candidates = DATA.visitors.filter((v) => {
@@ -304,30 +391,32 @@
     });
 
     const selected = [];
+    const matchHigh = Boolean(DATA.config.matchHighReqToRoom);
 
     for (let i = 0; i < DATA.rooms.length; i++) {
       if (candidates.length === 0) break;
 
+      const reservedByStat = {};
+      if (matchHigh) {
+        selected.forEach((visitor) => {
+          if (!isHighSingleStatVisitor(visitor)) return;
+          const stat = highReqStat(visitor);
+          reservedByStat[stat] = (reservedByStat[stat] || 0) + 1;
+        });
+      }
+
       const weights = candidates.map((v) => {
-        const tier = v.tier || "early";
-        if (nightNumber <= 2) {
-          return 1; // 序盤はearlyのみ均等抽選
-        } else if (nightNumber === 3) {
-          if (tier === "early") return 3.5;
-          if (tier === "mid") return 4;
-          return 2.5; // 複合要求（3&3）
-        } else if (nightNumber === 4) {
-          if (tier === "early") return 2.5;
-          if (tier === "mid") return 4;
-          return 4.5; // high
-        } else {
-          if (tier === "early") return 1.5;
-          if (tier === "mid") return 3.5;
-          return 6; // high
+        if (matchHigh && isHighSingleStatVisitor(v)) {
+          const stat = highReqStat(v);
+          const capacity = roomsMatchingStat(stat).length;
+          if ((reservedByStat[stat] || 0) >= capacity) return 0;
         }
+        return visitorDrawWeight(v, nightNumber);
       });
 
       const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+      if (totalWeight <= 0) break;
+
       let r = Math.random() * totalWeight;
       let pickedIndex = 0;
 
@@ -339,11 +428,21 @@
         }
       }
 
+      // 重み0の客を浮動小数の端数で拾わない
+      if (weights[pickedIndex] <= 0) {
+        for (let j = weights.length - 1; j >= 0; j--) {
+          if (weights[j] > 0) {
+            pickedIndex = j;
+            break;
+          }
+        }
+      }
+
       selected.push(candidates[pickedIndex]);
       candidates.splice(pickedIndex, 1);
     }
 
-    return selected;
+    return arrangeHighReqVisitors(selected);
   }
 
   /**
