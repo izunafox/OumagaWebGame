@@ -163,7 +163,7 @@ window.GAME_DATA = {
       title: "獄門鬼女中",
       fullName: "女中・ならく",
       kanjiWatermark: "鬼",
-      imagePath: "image/naraku.png",
+      imagePath: "image/naraku.png?v=20261130_1",
       accentColor: "#d4942a",
       stats: {
         talk: 2,
