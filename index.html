@@ -14,7 +14,10 @@
       var isSmallTouch =
         window.matchMedia &&
         window.matchMedia("(max-width: 820px) and (pointer: coarse)").matches;
-      if (isMobileUA || isSmallTouch) {
+      // 「デスクトップ用Webサイトを表示」でも、画面の短い辺がスマホ幅なら専用画面へ
+      var shortSide = Math.min(window.screen.width || 0, window.screen.height || 9999);
+      var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (isMobileUA || isSmallTouch || (shortSide > 0 && shortSide <= 820 && coarse)) {
         window.location.replace("mobile.html" + window.location.search + window.location.hash);
       }
     })();
@@ -27,7 +30,7 @@
 </head>
 <body>
   <!-- BGMオーディオ要素（再生開始まで読み込まない。タイトルでの自動再生と、ブロック時の初回操作アンロックは従来どおり） -->
-  <audio id="bgm-player" src="BGM/久遠.mp3" loop preload="none"></audio>
+  <audio id="bgm-player" src="BGM/久遠.mp3" loop preload="none" playsinline></audio>
   <!-- 共通SVGシンボル定義：女将・常世の家紋「八つ槌車（やつづちぐるま）」 -->
   <svg width="0" height="0" style="position:absolute; visibility:hidden;" aria-hidden="true">
     <defs>
@@ -443,6 +446,6 @@
   </div>
 
   <script src="data.js?v=20261129_1"></script>
-  <script src="app.js?v=20261129_1"></script>
+  <script src="app.js?v=20261130_1"></script>
 </body>
 </html>

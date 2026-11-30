@@ -125,6 +125,16 @@
   const BGM_VOLUME_TITLE = 0.25; // タイトル・手引書画面での控えめなBGM音量
   const BGM_VOLUME_GAME = 0.14;  // ゲーム本編開始後のさらに少し下げた音量
   let bgmFadeTimer = null;
+  let bgmUnlockArmed = false;
+
+  // iOS Safari では HTMLMediaElement.volume が書けないことがある
+  function safeSetVolume(audio, vol) {
+    try {
+      audio.volume = Math.max(0, Math.min(1, vol));
+    } catch (err) {
+      /* 端末側の音量に従う */
+    }
+  }
 
   function setBgmVolumeSmooth(targetVol, durationMs = 600) {
     const audio = dom.bgmPlayer;
@@ -138,7 +148,7 @@
     const startVol = audio.volume;
     const diff = targetVol - startVol;
     if (Math.abs(diff) < 0.005 || durationMs <= 0) {
-      audio.volume = Math.max(0, Math.min(1, targetVol));
+      safeSetVolume(audio, targetVol);
       return;
     }
 
@@ -149,12 +159,11 @@
     bgmFadeTimer = setInterval(() => {
       currentStep += 1;
       if (currentStep >= steps) {
-        audio.volume = Math.max(0, Math.min(1, targetVol));
+        safeSetVolume(audio, targetVol);
         clearInterval(bgmFadeTimer);
         bgmFadeTimer = null;
       } else {
-        const nextVol = startVol + (diff * currentStep) / steps;
-        audio.volume = Math.max(0, Math.min(1, nextVol));
+        safeSetVolume(audio, startVol + (diff * currentStep) / steps);
       }
     }, stepTime);
   }
@@ -165,31 +174,89 @@
     dom.btnBgmToggle.textContent = isMuted ? "🔇 BGM" : "🔊 BGM";
   }
 
+  /**
+   * iOS / Android は、ユーザー操作の中で play() しないと BGM が無音のままになる。
+   * 自動再生の成否を待たず、最初のタップ（pointerdown / touchend）で再生を試みる。
+   * BGM ボタン自身の操作はボタン側の処理に任せる。
+   */
+  function armBgmGestureUnlock() {
+    if (bgmUnlockArmed || !dom.bgmPlayer) return;
+    bgmUnlockArmed = true;
+
+    const handler = (event) => {
+      const audio = dom.bgmPlayer;
+      if (!audio) return;
+      const target = event.target;
+      if (target && typeof target.closest === "function" && target.closest("#btn-bgm-toggle")) {
+        return;
+      }
+      if (audio.muted) return;
+      if (!audio.paused) {
+        remove();
+        updateBgmButtonUI();
+        return;
+      }
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise
+          .then(() => {
+            remove();
+            updateBgmButtonUI();
+          })
+          .catch(() => {
+            /* この操作では再生できなかった。次のタップで再試行する */
+          });
+      }
+    };
+
+    const remove = () => {
+      document.removeEventListener("pointerdown", handler, true);
+      document.removeEventListener("touchend", handler, true);
+      document.removeEventListener("keydown", handler, true);
+    };
+
+    document.addEventListener("pointerdown", handler, true);
+    document.addEventListener("touchend", handler, true);
+    document.addEventListener("keydown", handler, true);
+  }
+
   function tryStartBgm(initialVol = BGM_VOLUME_TITLE) {
     const audio = dom.bgmPlayer;
     if (!audio) return;
     audio.loop = true;
-    audio.volume = initialVol;
+    safeSetVolume(audio, initialVol);
+    armBgmGestureUnlock();
+
+    // スマホは自動再生を呼ばない。失敗した play() が iOS のメディア再生をロックすることがある
+    if (isMobileLayout) {
+      updateBgmButtonUI();
+      return;
+    }
 
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.then === "function") {
-      playPromise
-        .then(() => {
-          updateBgmButtonUI();
-        })
-        .catch(() => {
-          // ブラウザの自動再生制限でブロックされた場合は最初のユーザー操作で即座に再生開始
-          updateBgmButtonUI();
-          const unlockBgm = () => {
-            if (audio.paused && !audio.muted) {
-              audio.play().finally(updateBgmButtonUI);
-            }
-            document.removeEventListener("pointerdown", unlockBgm);
-            document.removeEventListener("keydown", unlockBgm);
-          };
-          document.addEventListener("pointerdown", unlockBgm, { once: true });
-          document.addEventListener("keydown", unlockBgm, { once: true });
-        });
+      playPromise.then(updateBgmButtonUI).catch(updateBgmButtonUI);
+    }
+  }
+
+  /**
+   * アドレスバーの出入りで 100vh が画面より高くなる端末向けに、
+   * 見えている高さを CSS 変数へ渡す。
+   */
+  function bindVisualViewportHeight() {
+    if (!isMobileLayout) return;
+    const sync = () => {
+      const viewport = window.visualViewport;
+      const height = viewport ? viewport.height : window.innerHeight;
+      document.documentElement.style.setProperty("--app-height", `${Math.round(height)}px`);
+    };
+    sync();
+    window.addEventListener("resize", sync);
+    window.addEventListener("orientationchange", () => {
+      window.setTimeout(sync, 180);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", sync);
     }
   }
 
@@ -1273,6 +1340,7 @@
    * 下部の手札（山札からドローされた誘魅5名）を描画
    */
   function renderCastHand() {
+    const preservedScroll = dom.castHand.scrollLeft;
     dom.castHand.innerHTML = "";
 
     const castToRoomName = {};
@@ -1387,7 +1455,31 @@
         });
       }
 
+      // 横スワイプで手札を送ったあと、指が少し動いただけでカードが選ばれないようにする
+      let pointerMoved = false;
+      if (isMobileLayout) {
+        card.addEventListener("pointerdown", (event) => {
+          pointerMoved = false;
+          const startX = event.clientX;
+          const startY = event.clientY;
+          const watchMove = (moveEvent) => {
+            if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 12) {
+              pointerMoved = true;
+            }
+          };
+          const stopWatch = () => {
+            card.removeEventListener("pointermove", watchMove);
+            card.removeEventListener("pointerup", stopWatch);
+            card.removeEventListener("pointercancel", stopWatch);
+          };
+          card.addEventListener("pointermove", watchMove);
+          card.addEventListener("pointerup", stopWatch);
+          card.addEventListener("pointercancel", stopWatch);
+        });
+      }
+
       card.addEventListener("click", () => {
+        if (pointerMoved) return;
         if (state.phase !== "assign") return;
         if (isCostLocked) {
           addLog(
@@ -1402,6 +1494,8 @@
 
       dom.castHand.appendChild(card);
     });
+
+    dom.castHand.scrollLeft = preservedScroll;
   }
 
   function updateControlButtons() {
@@ -1520,12 +1614,15 @@
     if (!dom.endingFxLayer) return;
     dom.endingFxLayer.innerHTML = "";
 
+    const reduceMotion =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     if (endingType === "true") {
       const aura = document.createElement("div");
       aura.className = "fx-true-aura";
       dom.endingFxLayer.appendChild(aura);
 
-      const confettiCount = 38;
+      const confettiCount = reduceMotion ? 0 : isMobileLayout ? 14 : 38;
       for (let i = 0; i < confettiCount; i++) {
         const piece = document.createElement("span");
         const isCrimson = i % 5 === 0;
@@ -1541,7 +1638,7 @@
       aura.className = "fx-normal-aura";
       dom.endingFxLayer.appendChild(aura);
 
-      const flameCount = 18;
+      const flameCount = reduceMotion ? 0 : isMobileLayout ? 8 : 18;
       for (let i = 0; i < flameCount; i++) {
         const orb = document.createElement("span");
         const isAmber = i % 3 === 0;
@@ -1760,7 +1857,7 @@
   function buildCardImageHTML(imagePath, alt) {
     const safeImg = (imagePath || "").trim();
     if (!safeImg || failedImageSrcs.has(safeImg)) return "";
-    return `<img src="${escapeHtml(safeImg)}" alt="${escapeHtml(alt)}" class="card-real-img">`;
+    return `<img src="${escapeHtml(safeImg)}" alt="${escapeHtml(alt)}" class="card-real-img" decoding="async" loading="lazy" draggable="false">`;
   }
 
   function formatStake(stakeObj, isReward) {
@@ -1829,7 +1926,10 @@
     });
 
     const particles = [];
-    const count = 38;
+    const reduceMotion =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const count = reduceMotion ? 0 : isMobileLayout ? 12 : 38;
+    if (count === 0) return;
 
     // 放射グラデーションは位置が変わるたびに作り直さず、粒子ごとに一度だけ描いて使い回す
     function makeGlowSprite(type, radius, alpha) {
@@ -2038,6 +2138,7 @@
     true
   );
 
+  bindVisualViewportHeight();
   initBackgroundParticles();
   tryStartBgm(BGM_VOLUME_TITLE);
   // 本編の山札・画像読み込みは「帳場を開く」まで遅らせる（タイトル裏での二重初期化を避ける）
