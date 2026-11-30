@@ -41,6 +41,11 @@
   padding: 0;
 }
 
+html.is-in-play,
+body.is-in-play {
+  overscroll-behavior-y: none;
+}
+
 html, body {
   width: 100%;
   min-height: 100vh;
@@ -291,12 +296,12 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: rgba(8, 8, 12, 0.86);
-  border: 1px solid rgba(212, 175, 55, 0.3);
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.48);
   border-radius: 4px;
-  padding: 7px 12px;
+  padding: 8px 12px;
   min-width: 0;
-  min-height: 54px;
+  min-height: 72px;
 }
 
 .log-header-btns {
@@ -331,11 +336,12 @@ html, body {
 .log-entries {
   flex: 1;
   min-width: 0;
-  max-height: 54px;
-  overflow-y: auto;
-  font-size: 0.8rem;
+  max-height: calc(1.5em * 3);
+  overflow: hidden;
+  font-size: 0.92rem;
+  font-weight: 700;
   line-height: 1.5;
-  color: #ece5d3;
+  color: #f6edd2;
   display: block;
   padding-right: 6px;
 }
@@ -345,6 +351,14 @@ html, body {
   word-break: break-word;
   margin-bottom: 3px;
   animation: fadeIn 0.3s ease;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.log-entries .log-entry:not(:first-child) {
+  display: none;
 }
 
 .log-entry:last-child {
@@ -946,6 +960,7 @@ html, body {
   display: flex;
   flex-direction: column;
   cursor: grab;
+  touch-action: pan-y;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
   overflow: hidden;
   animation: cardDeal 0.35s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1231,10 +1246,60 @@ html, body {
   background: rgba(5, 5, 8, 0.86);
   backdrop-filter: blur(5px);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   padding: 20px;
+  overflow-y: auto;
   animation: fadeIn 0.3s ease;
+}
+
+.tutorial-card {
+  text-align: left;
+  overflow-y: auto;
+}
+
+.tutorial-step-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--c-amber);
+  letter-spacing: 0.14em;
+  margin-bottom: 4px;
+}
+
+.tutorial-body {
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: #f4eed7;
+  min-height: 6.6em;
+}
+
+.tutorial-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+
+.tutorial-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(212, 175, 55, 0.28);
+}
+
+.tutorial-dot.active {
+  background: var(--c-amber);
+}
+
+.tutorial-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.btn-tutorial-detail {
+  margin-top: 10px;
 }
 
 .modal-backdrop.hidden {
@@ -1255,6 +1320,11 @@ html, body {
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.9);
   overflow: hidden;
   max-height: 92vh;
+}
+
+.modal-card.tutorial-card {
+  overflow-y: auto;
+  text-align: left;
 }
 
 .help-modal-card {
@@ -1610,9 +1680,11 @@ html, body {
     rgba(8, 8, 12, 0.92);
   backdrop-filter: blur(6px);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   padding: 20px;
+  overflow-y: auto;
   animation: fadeIn 0.35s ease;
 }
 
