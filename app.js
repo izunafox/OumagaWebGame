@@ -333,7 +333,10 @@
     dom.gameLog.innerHTML = "";
     addLog("八つ槌車の提灯に火が灯り、彼岸旅館『逢曲時』が開帳しました。迷い込んだ魂を神楽で鎮め、“黄泉平坂”より現世へ送り還しましょう。");
 
+    document.documentElement.classList.add("is-in-play");
+    document.body.classList.add("is-in-play");
     startNight(1);
+    maybeShowTutorial();
   }
 
   /**
@@ -2021,6 +2024,216 @@
   }
 
   /* ==========================================================================
+     開帳の要点（初回だけ自動、手引ボタンからいつでも）
+     ========================================================================== */
+  const TUTORIAL_KEY = "oumagatoki-tutorial-seen";
+
+  function tutorialSteps() {
+    const place = isMobileLayout
+      ? "下の手札をタップして選び、置きたいお座敷をタップします。横に滑らすと、ほかの誘魅が見えます。合わなければ「外す」か「戻す」でやり直せます。"
+      : "手札をドラッグして座敷へ置くか、クリックで選んでから座敷をクリックします。合わなければ「外す」か「配置を戻す」でやり直せます。";
+    return [
+      {
+        label: "壱",
+        title: "座敷の要求に誘魅を合わせる",
+        body: "毎夜、3つのお座敷へ迷い人が来ます。客人の【話術】【神楽】【座興】を、誘魅の同じ能力で満たすと神楽成就です。お座敷の得意は+1、その座敷と相性の誘魅ならさらに+1（合わせて+2）、帳場頭・にゃるを置くと得意が+3になります。"
+      },
+      {
+        label: "弐",
+        title: "手札から配置する",
+        body: place
+      },
+      {
+        label: "参",
+        title: "呼び鈴は一夜に一度",
+        body: "手札が合わない夜は、雅を1つ払って、まだ置いていない手札だけを山札から引き直せます。同じ夜にもう一度は鳴らせません。雅が1以下のときは使えません。女将・常世を置くときも雅を1使います（外せば戻ります）。"
+      },
+      {
+        label: "肆",
+        title: "評判と雅、五夜の結末",
+        body: "評判は3、雅は4から始まり、どちらも最大は5です。どちらかが0になると帳場は閉じ、悪い結末になります。五夜を終え、評判と雅の合計が8以上なら極上の夜、8未満ならいつもの夜です。"
+      }
+    ];
+  }
+
+  function readTutorialSeen() {
+    try {
+      return window.localStorage.getItem(TUTORIAL_KEY) === "1";
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function writeTutorialSeen() {
+    try {
+      window.localStorage.setItem(TUTORIAL_KEY, "1");
+    } catch (err) {
+      /* プライベートモードなどでは記憶できない。その回だけ案内する */
+    }
+  }
+
+  let tutorialIndex = 0;
+  let tutorialNodes = null;
+
+  function ensureTutorial() {
+    if (tutorialNodes) return tutorialNodes;
+    const root = document.createElement("div");
+    root.id = "tutorial-modal";
+    root.className = "modal-backdrop hidden";
+    root.setAttribute("role", "dialog");
+    root.setAttribute("aria-modal", "true");
+    root.setAttribute("aria-label", "遊び方");
+    root.innerHTML = `
+      <div class="modal-card tutorial-card">
+        <p class="modal-subtitle">― 開帳の要点 ―</p>
+        <p class="tutorial-step-label" id="tutorial-step-label"></p>
+        <h2 class="modal-title" id="tutorial-title"></h2>
+        <p class="tutorial-body" id="tutorial-body"></p>
+        <div class="tutorial-dots" id="tutorial-dots"></div>
+        <div class="modal-actions tutorial-actions">
+          <button type="button" class="btn-secondary" id="btn-tutorial-prev">戻る</button>
+          <button type="button" class="btn-primary" id="btn-tutorial-next">次へ</button>
+        </div>
+        <button type="button" class="btn-secondary btn-tutorial-detail" id="btn-tutorial-detail">くわしい手引</button>
+      </div>
+    `;
+    document.body.appendChild(root);
+    const steps = tutorialSteps();
+    const dots = root.querySelector("#tutorial-dots");
+    steps.forEach((_, index) => {
+      const dot = document.createElement("span");
+      dot.className = "tutorial-dot";
+      dot.dataset.index = String(index);
+      dots.appendChild(dot);
+    });
+    tutorialNodes = {
+      root,
+      label: root.querySelector("#tutorial-step-label"),
+      title: root.querySelector("#tutorial-title"),
+      body: root.querySelector("#tutorial-body"),
+      dots,
+      prev: root.querySelector("#btn-tutorial-prev"),
+      next: root.querySelector("#btn-tutorial-next"),
+      detail: root.querySelector("#btn-tutorial-detail")
+    };
+
+    const paint = () => {
+      const step = steps[tutorialIndex];
+      tutorialNodes.label.textContent = `${step.label}　${tutorialIndex + 1} / ${steps.length}`;
+      tutorialNodes.title.textContent = step.title;
+      tutorialNodes.body.textContent = step.body;
+      tutorialNodes.prev.disabled = tutorialIndex === 0;
+      tutorialNodes.next.textContent = tutorialIndex === steps.length - 1 ? "帳場へ" : "次へ";
+      tutorialNodes.dots.querySelectorAll(".tutorial-dot").forEach((dot, index) => {
+        dot.classList.toggle("active", index === tutorialIndex);
+      });
+    };
+
+    tutorialNodes.prev.addEventListener("click", () => {
+      tutorialIndex = Math.max(0, tutorialIndex - 1);
+      paint();
+    });
+    tutorialNodes.next.addEventListener("click", () => {
+      if (tutorialIndex >= steps.length - 1) {
+        closeTutorial();
+        return;
+      }
+      tutorialIndex += 1;
+      paint();
+    });
+    tutorialNodes.detail.addEventListener("click", () => {
+      closeTutorial();
+      dom.helpModal.classList.remove("hidden");
+    });
+    root.addEventListener("click", (event) => {
+      if (event.target === root) closeTutorial();
+    });
+    tutorialNodes.paint = paint;
+    return tutorialNodes;
+  }
+
+  function openTutorial() {
+    const nodes = ensureTutorial();
+    tutorialIndex = 0;
+    nodes.paint();
+    nodes.root.classList.remove("hidden");
+  }
+
+  function closeTutorial() {
+    if (tutorialNodes) tutorialNodes.root.classList.add("hidden");
+    writeTutorialSeen();
+  }
+
+  function maybeShowTutorial() {
+    if (readTutorialSeen()) return;
+    openTutorial();
+  }
+
+  /**
+   * 手札の上で指を上下に動かしたときは、座敷エリアを縦に送る。
+   * 横に動かしたときはカルーセルのスワイプのままにする。
+   */
+  function bindHandAxisLock() {
+    const hand = dom.castHand;
+    const rooms = document.querySelector(".mobile-rooms-section");
+    if (!isMobileLayout || !hand || !rooms || hand.dataset.axisLock === "1") return;
+    hand.dataset.axisLock = "1";
+
+    let mode = "";
+    let startX = 0;
+    let startY = 0;
+    let lastY = 0;
+
+    const begin = (x, y) => {
+      mode = "";
+      startX = x;
+      startY = y;
+      lastY = y;
+    };
+
+    const move = (x, y, event) => {
+      const dx = x - startX;
+      const dy = y - startY;
+      if (!mode) {
+        if (Math.hypot(dx, dy) < 8) return;
+        mode = Math.abs(dy) > Math.abs(dx) ? "y" : "x";
+      }
+      if (mode !== "y") return;
+      if (event.cancelable) event.preventDefault();
+      rooms.scrollTop += lastY - y;
+      lastY = y;
+    };
+
+    hand.addEventListener(
+      "touchstart",
+      (event) => {
+        if (event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        begin(touch.clientX, touch.clientY);
+      },
+      { passive: true }
+    );
+    hand.addEventListener(
+      "touchmove",
+      (event) => {
+        if (event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        move(touch.clientX, touch.clientY, event);
+      },
+      { passive: false }
+    );
+
+    hand.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "touch") return;
+      begin(event.clientX, event.clientY);
+    });
+    hand.addEventListener("pointermove", (event) => {
+      if (event.pointerType === "touch") return;
+      move(event.clientX, event.clientY, event);
+    });
+  }
+
+  /* ==========================================================================
      イベントリスナー登録＆起動
      ========================================================================== */
   if (dom.btnBellRedraw) {
@@ -2030,7 +2243,7 @@
   dom.btnResolveNight.addEventListener("click", resolveNight);
 
   dom.btnHelp.addEventListener("click", () => {
-    dom.helpModal.classList.remove("hidden");
+    openTutorial();
   });
 
   dom.btnCloseHelp.addEventListener("click", () => {
@@ -2139,7 +2352,14 @@
   );
 
   bindVisualViewportHeight();
+  bindHandAxisLock();
   initBackgroundParticles();
   tryStartBgm(BGM_VOLUME_TITLE);
+  window.addEventListener("pageshow", () => {
+    window.scrollTo(0, 0);
+    document.querySelectorAll(".screen-overlay, .modal-backdrop").forEach((el) => {
+      el.scrollTop = 0;
+    });
+  });
   // 本編の山札・画像読み込みは「帳場を開く」まで遅らせる（タイトル裏での二重初期化を避ける）
 })();
