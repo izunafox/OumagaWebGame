@@ -138,7 +138,7 @@ window.GAME_DATA = {
       title: "芸者",
       fullName: "芸者・ハルカ",
       kanjiWatermark: "扇",
-      imagePath: "image/haruka.png",
+      imagePath: "image/haruka.png?v=20261201_1",
       accentColor: "#d63864",
       stats: {
         talk: 1,
@@ -188,7 +188,7 @@ window.GAME_DATA = {
       title: "猫の誘魅",
       fullName: "女中・まりん",
       kanjiWatermark: "猫",
-      imagePath: "image/marin.png",
+      imagePath: "image/marin.png?v=20261201_1",
       accentColor: "#3b7a9e",
       stats: {
         talk: 4,
@@ -213,7 +213,7 @@ window.GAME_DATA = {
       title: "強キ鬼女中",
       fullName: "女中・月下香",
       kanjiWatermark: "香",
-      imagePath: "image/gekkakou.png",
+      imagePath: "image/gekkakou.png?v=20261201_1",
       accentColor: "#c92a42",
       stats: {
         talk: 3,
@@ -343,7 +343,7 @@ window.GAME_DATA = {
       title: "紫陽花女中",
       fullName: "女中・四葩",
       kanjiWatermark: "葩",
-      imagePath: "image/yohira.png",
+      imagePath: "image/yohira.png?v=20261201_1",
       accentColor: "#6a60a9",
       stats: {
         talk: 2,
