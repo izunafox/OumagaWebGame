@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Serif+JP:wght@300;400;700&family=Shippori+Mincho:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261202_5">
+  <link rel="stylesheet" href="style.css?v=20261203_1">
 </head>
 <body>
   <!-- BGMオーディオ要素（再生開始まで読み込まない。タイトルでの自動再生と、ブロック時の初回操作アンロックは従来どおり） -->
@@ -109,6 +109,20 @@
         <strong>誘魅巫女（いざなみのみこ）</strong>たちの芸――<strong>【話術】【神楽】【座興】</strong>でもてなして魂を安定させ、<br>
         竹林を割く坂<strong>“黄泉平坂（よもつひらさか）”</strong>より現世へ送り還しましょう。
       </p>
+
+      <div class="difficulty-selector" role="radiogroup" aria-label="難易度選択">
+        <span class="difficulty-selector-label">難易度</span>
+        <div class="difficulty-btn-group">
+          <button type="button" class="btn-difficulty active" data-difficulty="normal" aria-pressed="true">
+            <span class="diff-name">標準</span>
+            <span class="diff-sub">能力合計6以下・常世疲労あり</span>
+          </button>
+          <button type="button" class="btn-difficulty" data-difficulty="easy" aria-pressed="false">
+            <span class="diff-name">易しい</span>
+            <span class="diff-sub">従来のゆとりあるバランス</span>
+          </button>
+        </div>
+      </div>
 
       <div class="title-actions">
         <a id="btn-title-world" class="btn-secondary btn-title-sub" href="https://oumagatoki.pages.dev/#top" target="_blank" rel="noopener noreferrer">
@@ -199,6 +213,7 @@
         <div class="night-indicator">
           <span id="night-count" class="night-value">第一夜</span>
           <span id="night-total" class="night-total">/ 全五夜</span>
+          <span id="difficulty-badge" class="difficulty-badge">標準</span>
         </div>
         <!-- 旧キャッシュJS互換用の非表示要素 -->
         <div style="display:none;" aria-hidden="true">
@@ -458,8 +473,8 @@
     <button id="btn-debug-bad" class="btn-debug-end" type="button" data-debug-ending="bad">[Debug: Bad]</button>
   </div>
 
-  <script src="data.js?v=20261202_4"></script>
+  <script src="data.js?v=20261203_1"></script>
   <script src="password.js?v=20261202_5"></script>
-  <script src="app.js?v=20261202_5"></script>
+  <script src="app.js?v=20261203_1"></script>
 </body>
 </html>

@@ -14,6 +14,7 @@
   // ゲーム状態管理
   const state = {
     night: 1, // 1〜5
+    difficulty: DATA.config.defaultDifficulty || "normal", // 'normal' | 'easy'
     phase: "assign", // 'assign' | 'resolving' | 'modal'
     reputation: DATA.config.initialReputation, // 評判
     spirit: DATA.config.initialSpirit,         // 雅（みやび）
@@ -22,6 +23,7 @@
     bellUsedThisNight: false, // 今夜「帳場の呼び鈴（手札入替）」を使用したか
     roomState: {},            // { [roomId]: { visitor, assignedCastId, result } }
     castCooldowns: {},        // { [castId]: remainingTurns }（1ターン休み管理）
+    castFatigue: {},          // { [castId]: remainingTurns }（常世などの使用後弱体化管理）
     castStats: {},            // { [castId]: { successCount: 0, deployCount: 0 } }
     totalSuccessCount: 0      // 全五夜を通じた「おもてなし成功数」（最大15室）
   };
@@ -30,6 +32,7 @@
   const dom = {
     nightCount: document.getElementById("night-count"),
     nightTotal: document.getElementById("night-total"),
+    difficultyBadge: document.getElementById("difficulty-badge"),
     phaseDusk: document.getElementById("phase-dusk"),
     phaseOumaga: document.getElementById("phase-oumaga"),
     phaseMidnight: document.getElementById("phase-midnight"),
@@ -118,6 +121,90 @@
   // （ページを開き直せば、ファイルが追加されていれば普通に読み込まれる）
   const failedImageSrcs = new Set();
   const MAX_LOG_ENTRIES = 40;
+  const DIFFICULTY_KEY = "oumagatoki-difficulty";
+
+  function readSavedDifficulty() {
+    try {
+      const saved = window.localStorage.getItem(DIFFICULTY_KEY);
+      if (saved === "normal" || saved === "easy") return saved;
+    } catch (err) {
+      /* ignore */
+    }
+    return DATA.config.defaultDifficulty || "normal";
+  }
+
+  function writeSavedDifficulty(diffKey) {
+    try {
+      window.localStorage.setItem(DIFFICULTY_KEY, diffKey);
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function isEasyDifficulty() {
+    return state.difficulty === "easy";
+  }
+
+  function getDifficultyMeta() {
+    const defs = DATA.config.difficulties || {};
+    return defs[state.difficulty] || { id: state.difficulty, label: isEasyDifficulty() ? "易しい" : "標準", shortLabel: isEasyDifficulty() ? "易しい" : "標準" };
+  }
+
+  function getCastBaseStats(cast) {
+    if (!cast) return { talk: 0, dance: 0, party: 0 };
+    return isEasyDifficulty() && cast.easyStats ? cast.easyStats : cast.stats;
+  }
+
+  function getCastFatigueTurns(castId) {
+    if (isEasyDifficulty()) return 0;
+    return state.castFatigue[castId] || 0;
+  }
+
+  function getCastEffectiveStats(cast) {
+    const base = getCastBaseStats(cast);
+    const fatigueTurns = getCastFatigueTurns(cast.id);
+    if (fatigueTurns <= 0) {
+      return { ...base };
+    }
+    const pen = cast.fatiguePenalty || 2;
+    return {
+      talk: Math.max(1, (base.talk || 0) - pen),
+      dance: Math.max(1, (base.dance || 0) - pen),
+      party: Math.max(1, (base.party || 0) - pen)
+    };
+  }
+
+  function getCastPassiveType(cast) {
+    if (!cast) return "";
+    return isEasyDifficulty() && cast.easyPassiveType ? cast.easyPassiveType : cast.passiveType;
+  }
+
+  function getCastTraitDesc(cast) {
+    if (!cast) return "";
+    return isEasyDifficulty() && cast.easyTraitDesc ? cast.easyTraitDesc : cast.traitDesc;
+  }
+
+  function updateDifficultyUI() {
+    const meta = getDifficultyMeta();
+    document.querySelectorAll("[data-difficulty]").forEach((btn) => {
+      const isActive = btn.dataset.difficulty === state.difficulty;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+    if (dom.difficultyBadge) {
+      dom.difficultyBadge.textContent = meta.shortLabel || meta.label;
+      dom.difficultyBadge.classList.toggle("is-easy", isEasyDifficulty());
+    }
+  }
+
+  function setDifficulty(diffKey) {
+    if (diffKey !== "normal" && diffKey !== "easy") return;
+    state.difficulty = diffKey;
+    writeSavedDifficulty(diffKey);
+    updateDifficultyUI();
+  }
+
+  state.difficulty = readSavedDifficulty();
 
   /* ==========================================================================
      BGM再生＆音量制御（タイトル画面からループ再生・ゲーム開始時に少し音量を下げる）
@@ -308,16 +395,19 @@
     state.handCastIds = [];
     state.bellUsedThisNight = false;
     state.castCooldowns = {};
+    state.castFatigue = {};
     state.castStats = {};
     state.totalSuccessCount = 0;
 
     DATA.casts.forEach((c) => {
       state.castCooldowns[c.id] = 0;
+      state.castFatigue[c.id] = 0;
       state.castStats[c.id] = {
         successCount: 0,
         deployCount: 0
       };
     });
+    updateDifficultyUI();
 
     if (dom.endingModal) {
       dom.endingModal.classList.add("hidden");
@@ -652,6 +742,16 @@
     });
     let laboSupportUsed = false;
 
+    const effectiveStats = cast ? getCastEffectiveStats(cast) : null;
+    const passiveType = cast ? getCastPassiveType(cast) : "";
+    const fatigueTurns = cast ? getCastFatigueTurns(cast.id) : 0;
+    const isCompositeVisitor = reqs.length > 1;
+    let compositeBonusUsed = false;
+
+    if (cast && fatigueTurns > 0) {
+      passiveNotes.push(`${cast.name}疲労：全能力-${cast.fatiguePenalty || 2}`);
+    }
+
     const checks = reqs.map((req) => {
       const statKey = req.stat;
       const reqVal = req.value;
@@ -671,22 +771,28 @@
         };
       }
 
-      const baseVal = cast.stats[statKey] || 0;
+      const baseVal = effectiveStats[statKey] || 0;
       let roomBonus = 0;
       let affinityBonus = 0;
 
       if (room.bonusStat === statKey) {
-        if (cast.passiveType === "room_bonus_override") {
+        if (passiveType === "room_bonus_override") {
           roomBonus = cast.passiveValue || 3;
         } else {
           roomBonus = room.bonusValue || 1;
-          if (room.affinityCastId === cast.id) {
+          if (passiveType === "room_affinity" && room.affinityCastId === cast.id) {
             affinityBonus = room.affinityBonusValue || 1;
           }
         }
-      } else if (cast.passiveType === "all_rounder_maid") {
-        // 女中・四葩【そつなき給仕】：お座敷の得意属性以外の能力も+1
+      } else if (passiveType === "all_rounder_maid") {
+        // 易しい難易度：女中・四葩【そつなき給仕】：お座敷の得意属性以外の能力も+1
         affinityBonus += cast.passiveValue || 1;
+      }
+
+      // 標準難易度：女中・四葩【そつなき給仕】：複合要求（2属性）の客人に対して全能力+1
+      if (passiveType === "composite_specialist" && isCompositeVisitor) {
+        affinityBonus += cast.passiveValue || 1;
+        compositeBonusUsed = true;
       }
 
       // 女中・らぼ【古参の目配り】：他の座敷にらぼが配置中なら【話術】+1
@@ -711,6 +817,9 @@
       };
     });
 
+    if (cast && compositeBonusUsed) {
+      passiveNotes.push(`${cast.name}効果：複合客に全能力+${cast.passiveValue || 1}`);
+    }
     if (cast && laboSupportUsed) {
       passiveNotes.push("らぼ目配り：話術+1");
     }
@@ -742,8 +851,15 @@
               passiveNotes.push(`${cast.name}効果：雅+${addVal}`);
             }
           }
+        } else if (passiveType === "banquet_gamble" && room.id === "room_banquet") {
+          deltaRep += 1;
+          passiveNotes.push(`${cast.name}効果：宴席成功で評判+1`);
         }
       } else {
+        if (passiveType === "banquet_gamble" && room.id === "room_banquet") {
+          deltaRep -= 1;
+          passiveNotes.push(`${cast.name}反動：宴席失敗で評判-1`);
+        }
         if (cast.passiveType === "reduce_penalty_on_fail") {
           const reduceVal = cast.passiveValue || 1;
           let reduced = false;
@@ -1021,6 +1137,18 @@
       } else if ((state.castCooldowns[cast.id] || 0) > 0) {
         state.castCooldowns[cast.id] = Math.max(0, state.castCooldowns[cast.id] - 1);
       }
+
+      // 標準難易度：常世など疲労設定のある誘魅は、使用後しばらく弱体化
+      if (!isEasyDifficulty() && (cast.fatigueTurns || 0) > 0) {
+        if (usedCastIdsThisNight.has(cast.id)) {
+          state.castFatigue[cast.id] = cast.fatigueTurns;
+          addLog(
+            `🌙 「${cast.fullName}」は今宵の出番の反動で、次の${cast.fatigueTurns}夜は疲労状態（全能力-${cast.fatiguePenalty || 2}）になります。`
+          );
+        } else if ((state.castFatigue[cast.id] || 0) > 0) {
+          state.castFatigue[cast.id] = Math.max(0, state.castFatigue[cast.id] - 1);
+        }
+      }
     });
 
     showDawnModal();
@@ -1268,9 +1396,9 @@
           <div class="room-bonus-badge">
             ${roomBonusMeta.icon || ""}${roomBonusMeta.name}+${room.bonusValue}
             ${
-              affinityCast
+              affinityCast && getCastPassiveType(affinityCast) === "room_affinity"
                 ? `<span class="room-affinity-sub">（${escapeHtml(affinityCast.name)}:+2 / にゃる:+3）</span>`
-                : ""
+                : `<span class="room-affinity-sub">（にゃる:+3）</span>`
             }
           </div>
         </div>
@@ -1373,6 +1501,9 @@
       const deployCost = cast.deploySpiritCost || 0;
       const isCostLocked = !assignedRoomName && deployCost > 0 && state.spirit <= deployCost;
       const isDisabled = state.phase !== "assign" || isCostLocked;
+      const fatigueTurns = getCastFatigueTurns(cast.id);
+      const effectiveStats = getCastEffectiveStats(cast);
+      const traitDesc = getCastTraitDesc(cast);
 
       const card = document.createElement("article");
       card.className = "cast-card";
@@ -1380,6 +1511,7 @@
       if (isSelected) card.classList.add("selected");
       if (assignedRoomName) card.classList.add("assigned-card");
       if (isCostLocked) card.classList.add("cost-locked-card");
+      if (fatigueTurns > 0) card.classList.add("fatigued-card");
       if (isDisabled) card.classList.add("disabled-card");
 
       // スマホは横スワイプで手札を送る。HTML5ドラッグを有効にするとスワイプと衝突する
@@ -1393,6 +1525,8 @@
         ribbonHTML = `<span class="cast-status-ribbon ribbon-assigned">${escapeHtml(assignedRoomName)}へ配置中</span>`;
       } else if (isCostLocked) {
         ribbonHTML = `<span class="cast-status-ribbon ribbon-cost-locked">雅不足（要${deployCost + 1}以上）</span>`;
+      } else if (fatigueTurns > 0) {
+        ribbonHTML = `<span class="cast-status-ribbon ribbon-fatigued">疲労中（全能力-${cast.fatiguePenalty || 2}／あと${fatigueTurns}夜）</span>`;
       }
 
       const costPillHTML =
@@ -1409,7 +1543,7 @@
       const statsHTML = statKeys
         .map((k) => {
           const meta = DATA.statsMeta[k];
-          const val = cast.stats[k];
+          const val = effectiveStats[k];
           const isSpec = val >= 3;
           return `
             <div class="cast-stat-pill ${isSpec ? "specialty" : ""}">
@@ -1440,7 +1574,7 @@
           </div>
           <div class="cast-trait-box">
             <span class="cast-trait-title">【${escapeHtml(cast.traitName)}】</span>
-            <p class="cast-trait">${escapeHtml(cast.traitDesc)}</p>
+            <p class="cast-trait">${escapeHtml(traitDesc)}</p>
           </div>
         </div>
       `;
@@ -1808,9 +1942,10 @@
 
     if (dom.btnEndingShare) {
       dom.btnEndingShare.onclick = () => {
+        const diffMeta = getDifficultyMeta();
         const shareLines = [
           `【逢曲時 帳場録 ― 帳場日報 ―】`,
-          `到達結末：${endingMeta.title}（${endingMeta.rankLabel}）`,
+          `難易度：${diffMeta.label} ／ 到達結末：${endingMeta.title}（${endingMeta.rankLabel}）`,
           `最終評判：★×${displayRep} ／ 最終雅：◆×${displaySpi}`,
           `おもてなし成功数：${displayRooms} / ${maxRooms}室`,
           `👑今宵の殊勲：${mvpCast.fullName}（おもてなし成功 ${mvpSuccessCount}回）`,
@@ -2351,6 +2486,14 @@
     true
   );
 
+  // 難易度選択ボタン
+  document.querySelectorAll("[data-difficulty]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setDifficulty(btn.dataset.difficulty);
+    });
+  });
+
+  updateDifficultyUI();
   bindVisualViewportHeight();
   bindHandAxisLock();
   initBackgroundParticles();
