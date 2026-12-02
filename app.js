@@ -2796,6 +2796,14 @@
     collectionNodes.pullCount.textContent = `招く権利：${pulls} 回 ／ 守り抜いた夜：${playerSave.clearCount || 0}`;
     collectionNodes.pull.disabled = pulls <= 0;
     collectionNodes.pull.textContent = pulls > 0 ? "🔔 女中を招く" : "🔔 権利がありません";
+    if (collectionNodes.gachaPassword) {
+      if (lastPull && window.OUMAGA_PASSWORD) {
+        collectionNodes.gachaPasswordDisplay.textContent = window.OUMAGA_PASSWORD.encodeSavePassword(playerSave);
+        collectionNodes.gachaPassword.classList.remove("is-hidden");
+      } else {
+        collectionNodes.gachaPassword.classList.add("is-hidden");
+      }
+    }
     if (!lastPull) {
       collectionNodes.result.innerHTML = pulls > 0
         ? `<p class="gacha-result-empty">権利を1つ使って、女中を1名招きます。</p>`
@@ -2818,6 +2826,21 @@
 
   function setTransferStatus(message) {
     if (collectionNodes) collectionNodes.transferStatus.textContent = message;
+  }
+
+  function showDeckPassword() {
+    if (!collectionNodes || !window.OUMAGA_PASSWORD) return;
+    collectionNodes.passwordDisplay.textContent = window.OUMAGA_PASSWORD.encodeSavePassword(playerSave);
+    collectionNodes.passwordReveal.classList.remove("is-hidden");
+  }
+
+  async function copyPasswordText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (err) {
+      return false;
+    }
   }
 
   function ensureCollectionScreens() {
@@ -2859,6 +2882,19 @@
             </label>
           </div>
           <p id="save-transfer-status" class="deck-validation" role="status"></p>
+          <h3 class="collection-subhead">パスワード</h3>
+          <p class="collection-lead">短いパスワードでも記録を控えられます。空白やハイフンは、入れても入れなくても同じです。</p>
+          <div class="collection-actions">
+            <button type="button" class="btn-secondary" id="btn-password-show">パスワードを表示</button>
+          </div>
+          <div id="password-reveal" class="password-reveal is-hidden">
+            <p id="password-display" class="password-code"></p>
+            <button type="button" class="btn-secondary" id="btn-password-copy">コピー</button>
+          </div>
+          <input id="password-input" class="password-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="パスワードを入力">
+          <div class="collection-actions">
+            <button type="button" class="btn-secondary" id="btn-password-restore">パスワードで復元</button>
+          </div>
         </section>
       </div>
     `;
@@ -2878,6 +2914,12 @@
           <p class="gacha-pull-count" id="gacha-pull-count"></p>
         </header>
         <div id="gacha-result" class="gacha-result" aria-live="polite"></div>
+        <div id="gacha-password" class="password-reveal is-hidden">
+          <p class="collection-lead">いまの記録のパスワード</p>
+          <p id="gacha-password-display" class="password-code"></p>
+          <button type="button" class="btn-secondary" id="btn-gacha-password-copy">コピー</button>
+          <p id="gacha-password-status" class="deck-validation" role="status"></p>
+        </div>
         <div class="collection-actions">
           <button type="button" class="btn-primary" id="btn-gacha-pull">🔔 女中を招く</button>
           <button type="button" class="btn-secondary" id="btn-gacha-back">戻る</button>
@@ -2896,6 +2938,11 @@
       save: deck.querySelector("#btn-deck-save"),
       transferStatus: deck.querySelector("#save-transfer-status"),
       importText: deck.querySelector("#save-import-text"),
+      passwordReveal: deck.querySelector("#password-reveal"),
+      passwordDisplay: deck.querySelector("#password-display"),
+      passwordInput: deck.querySelector("#password-input"),
+      gachaPassword: gacha.querySelector("#gacha-password"),
+      gachaPasswordDisplay: gacha.querySelector("#gacha-password-display"),
       pullCount: gacha.querySelector("#gacha-pull-count"),
       result: gacha.querySelector("#gacha-result"),
       pull: gacha.querySelector("#btn-gacha-pull")
@@ -2948,7 +2995,8 @@
       playerSave.deck = check.filled.slice();
       const stored = persistSave();
       rebuildSessionDeck();
-      setTransferStatus(stored ? "山札を保存しました。" : "このブラウザには保存できませんでした。書き出して控えてください。");
+      showDeckPassword();
+      setTransferStatus(stored ? "山札を保存しました。パスワードも下に出しています。" : "このブラウザには保存できませんでした。書き出して控えてください。");
       renderDeckEditor();
     });
 
@@ -3008,6 +3056,47 @@
       reader.readAsText(file);
     });
 
+    deck.querySelector("#btn-password-show").addEventListener("click", () => {
+      showDeckPassword();
+      setTransferStatus("パスワードを表示しました。コピーして控えてください。");
+    });
+
+    deck.querySelector("#btn-password-copy").addEventListener("click", async () => {
+      const text = collectionNodes.passwordDisplay.textContent || "";
+      if (!text) return;
+      const copied = await copyPasswordText(text);
+      setTransferStatus(copied ? "パスワードをコピーしました。" : "コピーは端末に拒否されました。パスワードを選択してコピーしてください。");
+    });
+
+    deck.querySelector("#btn-password-restore").addEventListener("click", () => {
+      const codec = window.OUMAGA_PASSWORD;
+      const decoded = codec ? codec.decodeSavePassword(collectionNodes.passwordInput.value) : null;
+      if (!decoded) {
+        setTransferStatus("パスワードが正しくありません");
+        return;
+      }
+      if (!window.confirm("このパスワードで、いまの記録を上書きしますか？")) return;
+      const normalized = codec.normalizePasswordSave(decoded);
+      playerSave = sanitizeSave({
+        version: SAVE_VERSION,
+        owned: normalized.owned,
+        deck: normalized.deck,
+        gachaPulls: normalized.gachaPulls,
+        clearCount: normalized.clearCount,
+        tutorialSeen: normalized.tutorialSeen
+      });
+      const stored = persistSave();
+      rebuildSessionDeck();
+      deckDraft = playerSave.deck.slice();
+      while (deckDraft.length < DECK_SIZE) deckDraft.push(null);
+      lastPull = null;
+      refreshCollectionChrome();
+      renderDeckEditor();
+      renderGachaScreen();
+      showDeckPassword();
+      setTransferStatus(stored ? "パスワードから記録を復元しました。" : "復元しましたが、このブラウザには保存できませんでした。");
+    });
+
     gacha.querySelector("#btn-gacha-pull").addEventListener("click", () => {
       const pulled = pullGachaOnce();
       if (!pulled) {
@@ -3025,6 +3114,16 @@
     gacha.querySelector("#btn-gacha-back").addEventListener("click", () => {
       gacha.classList.add("hidden");
       refreshCollectionChrome();
+    });
+
+    gacha.querySelector("#btn-gacha-password-copy").addEventListener("click", async () => {
+      const text = collectionNodes.gachaPasswordDisplay.textContent || "";
+      const status = gacha.querySelector("#gacha-password-status");
+      if (!text) return;
+      const copied = await copyPasswordText(text);
+      if (status) {
+        status.textContent = copied ? "パスワードをコピーしました。" : "コピーは端末に拒否されました。パスワードを選択してコピーしてください。";
+      }
     });
 
     return collectionNodes;

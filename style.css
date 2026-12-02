@@ -2897,6 +2897,47 @@ html, body {
   border-top: 1px dashed rgba(212, 175, 55, 0.35);
 }
 
+.password-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.password-code {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: #100e14;
+  color: var(--c-amber-light);
+  font-family: ui-monospace, monospace;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-align: center;
+  user-select: all;
+  word-break: break-all;
+}
+
+.password-reveal .btn-secondary {
+  min-height: 44px;
+}
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: #100e14;
+  color: #f4eed7;
+  font-family: ui-monospace, monospace;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+}
+
 .save-import-text {
   width: 100%;
   min-height: 96px;
