@@ -4,13 +4,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>逢曲時 帳場録 | 彼岸旅館「逢曲時」おうまがとき</title>
+  <!-- スマホでアクセスした際は自動的にスマホ専用画面（mobile.html）へ遷移（?view=pc 指定時はPC版を維持） -->
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get("view") === "pc") return;
+      var ua = navigator.userAgent || "";
+      var isMobileUA = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(ua);
+      var isSmallTouch =
+        window.matchMedia &&
+        window.matchMedia("(max-width: 820px) and (pointer: coarse)").matches;
+      // 「デスクトップ用Webサイトを表示」でも、画面の短い辺がスマホ幅なら専用画面へ
+      var shortSide = Math.min(window.screen.width || 0, window.screen.height || 9999);
+      var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (isMobileUA || isSmallTouch || (shortSide > 0 && shortSide <= 820 && coarse)) {
+        window.location.replace("mobile.html" + window.location.search + window.location.hash);
+      }
+    })();
+  </script>
   <!-- Google Fonts: Cinzel, Noto Serif JP, Shippori Mincho（公式ページ準拠） -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Serif+JP:wght@300;400;700&family=Shippori+Mincho:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261021_2">
+  <link rel="stylesheet" href="style.css?v=20261130_2">
 </head>
 <body>
+  <!-- BGMオーディオ要素（再生開始まで読み込まない。タイトルでの自動再生と、ブロック時の初回操作アンロックは従来どおり） -->
+  <audio id="bgm-player" src="BGM/久遠.mp3" loop preload="none" playsinline></audio>
   <!-- 共通SVGシンボル定義：女将・常世の家紋「八つ槌車（やつづちぐるま）」 -->
   <svg width="0" height="0" style="position:absolute; visibility:hidden;" aria-hidden="true">
     <defs>
@@ -86,13 +106,16 @@
       <p class="title-catchphrase">
         現世と常世の狭間にある死者の店<strong>「逢曲時（おうまがとき）」</strong>。<br>
         何かの拍子に魂が現世から離れて迷い込んでしまった人間達を、<br>
-        <strong>誘魅巫女（いざなみのみこ）</strong>たちの神楽――<strong>【話術】【舞踊】【座興】</strong>でもてなして魂を安定させ、<br>
+        <strong>誘魅巫女（いざなみのみこ）</strong>たちの芸――<strong>【話術】【神楽】【座興】</strong>でもてなして魂を安定させ、<br>
         竹林を割く坂<strong>“黄泉平坂（よもつひらさか）”</strong>より現世へ送り還しましょう。
       </p>
 
       <div class="title-actions">
         <a id="btn-title-world" class="btn-secondary btn-title-sub" href="https://oumagatoki.pages.dev/#top" target="_blank" rel="noopener noreferrer">
           📜 世界観（公式サイトへ）
+        </a>
+        <a id="btn-title-switch-view" class="btn-secondary btn-title-sub" href="mobile.html" data-switch-view="mobile">
+          📱 スマホ版
         </a>
         <button id="btn-title-start" class="btn-primary btn-title-large" type="button">
           🏮 暖簾をくぐる（手引書へ）
@@ -123,7 +146,7 @@
           <h3>3つのお座敷と迷い人の魂鎮め</h3>
           <p>
             毎夜3つのお座敷へ、現世から魂が離れた<strong>迷い人（客人）</strong>が訪れます。<br>
-            魂を安定させるための神楽<strong>💬【話術】・🪭【舞踊】・🍶【座興】</strong>の要求値を確認し、満たせば<strong>“黄泉平坂”</strong>から現世へ送り還せます。
+            魂を安定させるための<strong>💬【話術】・🪭【神楽】・🍶【座興】</strong>の要求値を確認し、満たせば<strong>“黄泉平坂”</strong>から現世へ送り還せます。
           </p>
         </div>
 
@@ -131,7 +154,7 @@
           <div class="intro-step-num">参</div>
           <h3>誘魅巫女の山札と「帳場の呼び鈴」</h3>
           <p>
-            紅・黒の<strong>ヒガン石</strong>を身に付けた全8名の<strong>誘魅（いざなみ）</strong>山札から毎夜<strong>4名</strong>が手札に配られます。<br>
+            紅・黒の<strong>ヒガン石</strong>を身に付けた全10名の<strong>誘魅（いざなみ）</strong>山札から毎夜<strong>5名</strong>が手札に配られます。<br>
             手札が合わない時は、1夜に1回だけ<strong>「🔔 呼び鈴（雅-1）」</strong>で未配置の誘魅を引き直せます。
           </p>
         </div>
@@ -204,7 +227,9 @@
       <div class="log-panel">
         <div id="game-log" class="log-entries" role="log" aria-live="polite"></div>
         <div class="log-header-btns">
+          <button id="btn-bgm-toggle" class="btn-sub" type="button" title="BGMのオン／オフを切り替え">🔊 BGM</button>
           <a id="btn-world" class="btn-sub" href="https://oumagatoki.pages.dev/#top" target="_blank" rel="noopener noreferrer" title="逢曲時の公式サイトを開く">世界観</a>
+          <a id="btn-switch-view" class="btn-sub" href="mobile.html" data-switch-view="mobile" title="スマートフォン向け画面を開く">スマホ版</a>
           <button id="btn-help" class="btn-sub" type="button" title="遊び方を確認">手引書</button>
         </div>
       </div>
@@ -222,7 +247,7 @@
       <div class="hand-header">
         <div class="hand-title-group">
           <h3>待機中の誘魅（いざなみ）</h3>
-          <span id="deck-status-badge" class="deck-status-badge">山札控え：4名</span>
+          <span id="deck-status-badge" class="deck-status-badge">山札控え：5名</span>
           <span id="selection-hint" class="selection-hint">
             誘魅をお座敷へドラッグ＆ドロップ、またはクリックで配置
           </span>
@@ -239,7 +264,7 @@
       </div>
 
       <div id="cast-hand" class="cast-hand">
-        <!-- JSで4枚の誘魅カードを動的生成 -->
+        <!-- JSで5枚の誘魅カードを動的生成 -->
       </div>
     </footer>
 
@@ -283,7 +308,7 @@
     </div>
   </div>
 
-  <!-- ================= モーダル：夜明け／エンディング／ゲームオーバー ================= -->
+  <!-- ================= モーダル：夜明け（各夜終了時） ================= -->
   <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div id="modal-watermark" class="modal-watermark" aria-hidden="true">暁</div>
@@ -297,6 +322,97 @@
     </div>
   </div>
 
+  <!-- ================= 豪華リザルト画面（帳場日報：エンディング3分岐） ================= -->
+  <div id="ending-modal" class="ending-backdrop hidden" role="dialog" aria-modal="true" aria-label="帳場日報・エンディングリザルト">
+    <!-- エンディング到達演出エフェクトレイヤー（金紙吹雪・狐火・行灯消灯） -->
+    <div id="ending-fx-layer" class="ending-fx-layer" aria-hidden="true"></div>
+
+    <!-- 和紙の巻物＆豪華木札フレーム -->
+    <div id="ending-scroll-card" class="ending-scroll-card ending-rank-true">
+      <div class="scroll-roller scroll-roller-top" aria-hidden="true"></div>
+
+      <div class="ending-scroll-inner">
+        <div id="ending-watermark" class="ending-watermark" aria-hidden="true">極</div>
+
+        <!-- 上部：帳場日報ヘッダー＆到達エンディングタイトル -->
+        <header class="ending-header">
+          <div class="ending-header-meta">
+            <span class="ending-ledger-tag">
+              <svg class="kamon-svg ending-kamon-inline" width="18" height="18"><use href="#kamon-yatsuduchiguruma"></use></svg>
+              彼岸旅館『逢曲時』帳場日報
+            </span>
+            <span id="ending-rank-badge" class="ending-rank-badge">極上の夜（トゥルーエンド）</span>
+          </div>
+
+          <div class="ending-title-row">
+            <span id="ending-seal-stamp" class="ending-seal-stamp">千客万来</span>
+            <h2 id="ending-title" class="ending-title">『千客万来・極上の逢曲時』</h2>
+          </div>
+
+          <p id="ending-description" class="ending-description"></p>
+        </header>
+
+        <!-- 中段：木札風最終スコア3種サマリー（帳場総括） -->
+        <section class="ending-score-board" aria-label="最終スコア">
+          <div class="wooden-plaque plaque-reputation">
+            <span class="plaque-nail plaque-nail-tl" aria-hidden="true"></span>
+            <span class="plaque-nail plaque-nail-tr" aria-hidden="true"></span>
+            <span class="plaque-label">最終評判</span>
+            <strong id="ending-score-rep" class="plaque-value">★×5</strong>
+            <span id="ending-score-rep-stars" class="plaque-sub-icons" aria-hidden="true">★★★★★</span>
+          </div>
+
+          <div class="wooden-plaque plaque-spirit">
+            <span class="plaque-nail plaque-nail-tl" aria-hidden="true"></span>
+            <span class="plaque-nail plaque-nail-tr" aria-hidden="true"></span>
+            <span class="plaque-label">最終雅</span>
+            <strong id="ending-score-spirit" class="plaque-value">◆×5</strong>
+            <span id="ending-score-spirit-gems" class="plaque-sub-icons" aria-hidden="true">◆◆◆◆◆</span>
+          </div>
+
+          <div class="wooden-plaque plaque-rooms">
+            <span class="plaque-nail plaque-nail-tl" aria-hidden="true"></span>
+            <span class="plaque-nail plaque-nail-tr" aria-hidden="true"></span>
+            <span class="plaque-label">おもてなし成功数</span>
+            <strong id="ending-score-rooms" class="plaque-value">15 / 15室</strong>
+            <span id="ending-score-rooms-sub" class="plaque-sub-text">全五夜 帳場総括</span>
+          </div>
+        </section>
+
+        <!-- 下段：今宵の殊勲（MVPキャスト表示枠＆一言ネギライ台詞吹き出し） -->
+        <section class="ending-mvp-section" aria-label="今宵の殊勲">
+          <div id="ending-mvp-card" class="ending-mvp-card">
+            <!-- JSでMVPキャストの大型カード画像を挿入 -->
+          </div>
+
+          <div class="ending-mvp-details">
+            <div class="ending-mvp-heading-wrap">
+              <span class="ending-mvp-crown">👑 今宵の殊勲（MVPキャスト）</span>
+              <h3 id="ending-mvp-title" class="ending-mvp-title">今宵の殊勲：女将・常世（おもてなし成功 5回）</h3>
+            </div>
+
+            <div class="ending-speech-bubble">
+              <span id="ending-mvp-speaker" class="ending-speech-speaker">【女将・常世からの労い】</span>
+              <p id="ending-mvp-quote" class="ending-speech-text"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- アクションボタン（リトライ ＆ Xシェア） -->
+        <footer class="ending-actions">
+          <button id="btn-ending-retry" class="btn-primary btn-ending-retry" type="button">
+            🏮 もう一度帳場に立つ（リトライ）
+          </button>
+          <button id="btn-ending-share" class="btn-x-share" type="button">
+            <span class="x-logo" aria-hidden="true">𝕏</span> 結果をX（Twitter）で呟く
+          </button>
+        </footer>
+      </div>
+
+      <div class="scroll-roller scroll-roller-bottom" aria-hidden="true"></div>
+    </div>
+  </div>
+
   <!-- ================= モーダル：手引書（遊び方） ================= -->
   <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card help-modal-card">
@@ -306,13 +422,13 @@
       <div class="modal-body help-content">
         <p>ここは現世と常世の狭間にある死者の店、彼岸旅館<strong>「逢曲時（おうまがとき）」</strong>。<br>あなたは帳場預かりとして、<strong>全五夜</strong>にわたり何かの拍子に現世から魂が離れて迷い込んだ人間たちを<strong>誘魅巫女（いざなみのみこ）</strong>の神楽でもてなし、竹林を割く坂<strong>“黄泉平坂（よもつひらさか）”</strong>より現世へ送り還しつつ、宿の<strong>「🏮 評判（初期3／最大5）」</strong>と<strong>「🪭 雅（初期4／最大5）」</strong>を守り抜かねばなりません。</p>
         <ul>
-          <li><strong>一、宵の口（迷い人来訪＆ドロー）：</strong>「大広間・神楽舞台」「竹林望む離れ座敷」「彼岸月見の宴席」の3部屋に迷い人が訪れます。客人はそれぞれ魂を安定させるための神楽<strong>💬【話術】・🪭【舞踊】・🍶【座興】</strong>の要求値（後半の夜は複合要求や要求5も出現）を持っています。<br>
-          また、紅や黒の<strong>ヒガン石</strong>を身に付けた全8名の誘魅（いざなみ）山札からランダムで<strong>4名</strong>が手札として配られます。</li>
+          <li><strong>一、宵の口（迷い人来訪＆ドロー）：</strong>「大広間・神楽舞台」「竹林望む離れ座敷」「彼岸月見の宴席」の3部屋に迷い人が訪れます。客人はそれぞれ魂を安定させるための<strong>💬【話術】・🪭【神楽】・🍶【座興】</strong>の要求値（後半の夜は複合要求や要求5も出現）を持っています。<br>
+          また、紅や黒の<strong>ヒガン石</strong>を身に付けた全10名の誘魅（いざなみ）山札からランダムで<strong>5名</strong>が手札として配られます。</li>
           <li><strong>二、逢曲時（誘魅配置＆呼び鈴）：</strong>手札の誘魅から各お座敷に1名ずつ配置します。<br>
           ※<strong>「🔔 呼び鈴（手札入替）」：</strong>1夜に1回だけ<strong>「雅」を1消費</strong>して、未配置の手札をすべて山札に戻し、新しく引き直すことができます。</li>
           <li><strong>三、【女将の威光（八つ槌車）】女将・常世と個性豊かな誘魅巫女：</strong><br>
-          ・<strong>女将・常世（話4/舞4/興4）：</strong>八つ槌車の家紋を背負う逢曲時の主。あらゆる神楽に通じる最高峰の切り札ですが、<strong>お座敷へ配置する際に「雅」を1消費</strong>します（配置を外せば「雅」は返却されます。現在の「雅」が1の時は配置不可）。<br>
-          ・他にも<strong>芸者・ハルカ（舞4）</strong>、<strong>獄門鬼女中・ならく（興4）</strong>、<strong>猫の誘魅・まりん（話4）</strong>のスペシャリストや、<strong>強キ鬼・月下香（成功時評判+1）</strong>、<strong>歌姫・るちゃ（成功時雅+1）</strong>、<strong>蒼き九尾・玉藻（失敗ペナルティ1軽減）</strong>、<strong>帳場頭・にゃる（座敷ボーナスを+3にする）</strong>が活躍します。</li>
+          ・<strong>女将・常世（話4/神4/興4）：</strong>八つ槌車の家紋を背負う逢曲時の主。あらゆる芸に通じる最高峰の切り札ですが、<strong>お座敷へ配置する際に「雅」を1消費</strong>します（配置を外せば「雅」は返却されます。現在の「雅」が1の時は配置不可）。<br>
+          ・他にも<strong>芸者・ハルカ（神4）</strong>、<strong>獄門鬼女中・ならく（興4）</strong>、<strong>猫の誘魅・まりん（話4）</strong>のスペシャリストや、<strong>強キ鬼・月下香（成功時評判+1）</strong>、<strong>歌姫・るちゃ！（成功時雅+1）</strong>、<strong>蒼き九尾・玉藻（失敗ペナルティ1軽減）</strong>、<strong>帳場頭・にゃる（座敷ボーナスを+3にする）</strong>、<strong>古参女中・らぼ（話4／他座敷の話術+1＆低ステータス回復）</strong>、<strong>紫陽花女中・四葩（どの座敷でも全能力3として対応）</strong>が活躍します。</li>
           <li><strong>四、黄泉平坂（送り還し判定）〜夜明け：</strong>要求値を満たせば<strong>【神楽成就（黄泉平坂より現世へ還る）】</strong>となり会話カットインが発生！ 不足や未配置の場合は悪霊の<strong>【ヨモツヘグイの誘惑（常世へ惹かれる）】</strong>となります。「評判」または「雅」が <strong>0</strong> になるとゲームオーバー。第五夜を乗り切ればクリアです！</li>
         </ul>
       </div>
@@ -322,7 +438,14 @@
     </div>
   </div>
 
-  <script src="data.js?v=20261021_2"></script>
-  <script src="app.js?v=20261021_2"></script>
+  <!-- ================= デバッグ確認用ショートカット（?debug=1 のときだけ表示） ================= -->
+  <div id="debug-ending-bar" class="debug-ending-bar hidden" aria-hidden="true" aria-label="デバッグ確認用ショートカット">
+    <button id="btn-debug-true" class="btn-debug-end" type="button" data-debug-ending="true">[Debug: True]</button>
+    <button id="btn-debug-normal" class="btn-debug-end" type="button" data-debug-ending="normal">[Debug: Normal]</button>
+    <button id="btn-debug-bad" class="btn-debug-end" type="button" data-debug-ending="bad">[Debug: Bad]</button>
+  </div>
+
+  <script src="data.js?v=20261201_1"></script>
+  <script src="app.js?v=20261130_3"></script>
 </body>
 </html>
