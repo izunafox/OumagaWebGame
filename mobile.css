@@ -865,8 +865,24 @@ img, svg {
   z-index: 2;
 }
 
-.cast-portrait.has-loaded-img .cast-portrait-kanji {
+.cast-portrait.has-loaded-img .cast-portrait-kanji,
+.cast-portrait.has-loaded-img .cast-portrait-fallback-name {
   display: none;
+}
+
+.cast-portrait-fallback-name {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 16px;
+  z-index: 1;
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: rgba(244, 238, 215, 0.95);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
 }
 
 .cast-portrait-kanji {
@@ -1972,6 +1988,351 @@ img, svg {
     padding-top: 4px;
   }
 }
+
+/* ==========================================================================
+   山札編集・ガチャ・セーブの控え（スマホ）
+   ========================================================================== */
+.is-hidden {
+  display: none !important;
+}
+
+.collection-screen {
+  z-index: 100;
+  justify-content: flex-start;
+  background: #0c0a0e;
+}
+
+.collection-card {
+  width: 100%;
+  max-width: none;
+  margin: 0 auto;
+  max-height: calc(var(--app-height, 100dvh) - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow: auto;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.16), transparent 55%),
+    linear-gradient(180deg, #1b161f 0%, #0d0c12 100%);
+  border: 2px solid var(--c-amber);
+  border-radius: 8px;
+  padding: 14px 12px 18px;
+  color: var(--c-washi);
+  box-sizing: border-box;
+}
+
+.collection-lead {
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: #e4dcc8;
+  margin: 6px 0 0;
+}
+
+.collection-subhead {
+  margin: 14px 0 8px;
+  font-size: 0.95rem;
+  color: var(--c-amber-light);
+}
+
+.collection-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.collection-actions .btn-primary,
+.collection-actions .btn-secondary,
+.collection-actions .file-label {
+  width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
+
+.deck-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.deck-slot {
+  min-height: 52px;
+  min-width: 44px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: rgba(212, 175, 55, 0.08);
+  color: var(--c-washi);
+  font-family: var(--font-serif);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 2px;
+  touch-action: manipulation;
+}
+
+.deck-slot-empty,
+.deck-slot:disabled {
+  opacity: 0.55;
+}
+
+.deck-slot-kanji {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--c-amber-light);
+}
+
+.deck-slot-name {
+  font-size: 0.62rem;
+  line-height: 1.15;
+}
+
+.deck-validation {
+  min-height: 1.4em;
+  font-size: 0.78rem;
+  color: #e7b4b8;
+  margin: 8px 0 0;
+}
+
+.deck-validation.is-ok {
+  color: #d7e7c8;
+}
+
+.owned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.owned-card {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 6px;
+  background: rgba(8, 8, 12, 0.55);
+}
+
+.owned-card-locked {
+  opacity: 0.72;
+}
+
+.mini-portrait {
+  width: 52px;
+  height: 68px;
+  border-radius: 4px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-portrait img.card-real-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  z-index: 2;
+}
+
+.mini-portrait.has-loaded-img .mini-portrait-kanji,
+.mini-portrait.has-loaded-img .cast-portrait-fallback-name {
+  display: none;
+}
+
+.mini-portrait-kanji {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: rgba(244, 238, 215, 0.9);
+}
+
+.mini-portrait .cast-portrait-fallback-name {
+  bottom: 2px;
+  font-size: 0.58rem;
+}
+
+.owned-card-name {
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.owned-card-stats,
+.owned-card-trait,
+.owned-card-count {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: #e4dcc8;
+}
+
+.owned-card-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+}
+
+.owned-card-actions .btn-secondary {
+  flex: 1;
+  min-height: 44px;
+  white-space: normal;
+}
+
+.password-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.password-code {
+  margin: 0;
+  padding: 10px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: #100e14;
+  color: var(--c-amber-light);
+  font-family: ui-monospace, monospace;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+  text-align: center;
+  user-select: all;
+  word-break: break-all;
+}
+
+.password-reveal .btn-secondary {
+  width: 100%;
+  min-height: 44px;
+}
+
+.password-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: #100e14;
+  color: #f4eed7;
+  font-family: ui-monospace, monospace;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+
+.save-import-text {
+  width: 100%;
+  min-height: 88px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: #100e14;
+  color: #f4eed7;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  padding: 8px;
+}
+
+.file-label {
+  position: relative;
+  overflow: hidden;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.file-label input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.gacha-pull-count {
+  margin: 8px 0 0;
+  font-weight: 800;
+  color: var(--c-amber-light);
+  font-size: 0.85rem;
+}
+
+.gacha-rates {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gacha-rate-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(8, 8, 12, 0.55);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  font-size: 0.78rem;
+}
+
+.gacha-rate-pct {
+  font-weight: 800;
+  color: var(--c-amber-light);
+}
+
+.gacha-result-card {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+.gacha-result-kicker {
+  margin: 0 0 2px;
+  color: var(--c-amber-light);
+  font-weight: 800;
+  font-size: 0.78rem;
+}
+
+.gacha-result-empty {
+  margin: 8px 0;
+  color: #e4dcc8;
+  font-size: 0.78rem;
+}
+
+.ending-gacha-note {
+  margin: 0;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #3a2410;
+}
+
+.ending-actions .btn-ending-gacha,
+.ending-actions .btn-ending-title {
+  width: 100%;
+  min-height: 48px;
+  white-space: normal;
+}
+
+.ending-actions .btn-ending-gacha {
+  background: #1b140c;
+  color: #f3e5ab;
+  border: 1.5px solid #8a6a22;
+}
+
+.ending-actions .btn-ending-title {
+  background: rgba(27, 20, 12, 0.08);
+  color: #3a2410;
+  border: 1.5px solid #8a6a22;
 
 /* ==========================================================================
    難易度選択UI・難易度バッジ・常世の疲労表示（スマホ版）

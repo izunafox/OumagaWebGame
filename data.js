@@ -21,24 +21,36 @@ window.GAME_DATA = {
     initialSpirit: 4,     // 神楽の雅（魂を鎮める霊威・0でゲームオーバー）
     maxSpirit: 5,
     bellSpiritCost: 1,    // 「帳場の呼び鈴（手札入替）」の消費する雅
+    deckSize: 10,         // プレイヤーが組む山札の枚数（所持カードから）
     // 要求値5以上の単一要求（大旦那の神楽5、宿縁の客の座興5など）は、
     // その属性を底上げする座敷（bonusStat が一致する部屋）にだけ置く。
     // 得意属性の合わない座敷では誰も5に届かず、技量に関係なく評判を失う。
     // false にすると従来どおり座敷と無関係に抽選する（難易度切替用）。
     matchHighReqToRoom: true,
     defaultDifficulty: "normal",
+    // 難易度は客人側だけを変える。誘魅の能力・特性は標準も易しいも同じ。
+    // requirementOffset: 各要求値に足す（最低 requirementMin）。penaltyRelief: 失敗時の負の評判・雅を 0 方向へ寄せる幅。
+    // fatigueEnabled: 常世などの使用後疲労。false のときだけ無効。
     difficulties: {
       normal: {
         id: "normal",
         label: "標準",
         shortLabel: "標準",
-        desc: "各誘魅の能力合計6以下・常世の疲労あり。固有能力を活かして挑む帳場"
+        desc: "客人の要求はそのまま。誘魅の能力は難易度で変わらない",
+        requirementOffset: 0,
+        penaltyRelief: 0,
+        requirementMin: 1,
+        fatigueEnabled: true
       },
       easy: {
         id: "easy",
         label: "易しい",
         shortLabel: "易しい",
-        desc: "従来のゆとりある能力値で気軽に遊べる帳場"
+        desc: "誘魅は標準と同じ。客人の要求を1下げる（最低1）。失敗したときの減少は標準と同じ",
+        requirementOffset: -1,
+        penaltyRelief: 0,
+        requirementMin: 1,
+        fatigueEnabled: true
       }
     }
   },
@@ -117,7 +129,8 @@ window.GAME_DATA = {
     }
   ],
 
-  // 誘魅巫女（山札：全10名）
+  // 誘魅巫女（全13名）。pool を書かない者は初期所持。pool: "gacha" は招き（ガチャ）でのみ加わる。
+  // 画像が未完成の者は imagePath を空にする。新しい画像ファイルは置かない。
   casts: [
     // 1. 女将・常世（SSR特別枠・配置時に雅コスト1）
     {
@@ -130,14 +143,9 @@ window.GAME_DATA = {
       accentColor: "#d4af37",
       isSpecialSSR: true,
       deploySpiritCost: 1, // 配置時に「雅」を1消費（解除時に+1返却）
-      fatigueTurns: 2, // 標準難易度：使用後2夜の間、疲労で全能力-2
+      fatigueTurns: 2, // 使用後2夜の間、疲労で全能力-2（標準・易しいとも）
       fatiguePenalty: 2,
       stats: {
-        talk: 4,
-        dance: 4,
-        party: 4
-      },
-      easyStats: {
         talk: 4,
         dance: 4,
         party: 4
@@ -145,7 +153,6 @@ window.GAME_DATA = {
       passiveType: "deploy_cost_spirit",
       traitName: "女将の威光",
       traitDesc: "配置時に『雅』を1消費（解除で返却／雅1以下は配置不可）。使用後2夜は疲労で全能力-2",
-      easyTraitDesc: "配置時に『雅』を1消費する（解除で返却／雅1以下は配置不可）",
       cooldownTurns: 0,
       quote: "「彼岸旅館『逢曲時』へようこそ。迷いし貴方の魂を浄化する神楽、どうぞ見惚れて無事に現世へお還りなさいませ」",
       endingQuotes: {
@@ -167,11 +174,6 @@ window.GAME_DATA = {
         talk: 1,
         dance: 3,
         party: 1
-      },
-      easyStats: {
-        talk: 1,
-        dance: 4,
-        party: 2
       },
       passiveType: "room_affinity",
       traitName: "鎮魂の神楽",
@@ -198,16 +200,9 @@ window.GAME_DATA = {
         dance: 1,
         party: 4
       },
-      easyStats: {
-        talk: 2,
-        dance: 1,
-        party: 4
-      },
       passiveType: "banquet_gamble",
-      easyPassiveType: "room_affinity",
       traitName: "獄門の歓待",
       traitDesc: "「彼岸月見の宴席」で成功時『評判』+1（ただし失敗時は評判-1）",
-      easyTraitDesc: "「彼岸月見の宴席」に配置時、さらに【座興】+1（計+2）",
       cooldownTurns: 0,
       quote: "「獄門の鬼、ならくじゃ。酒の肴はヒトの魂……くふふ、今宵は極上の宴席へご案内いたしましょう」",
       endingQuotes: {
@@ -229,11 +224,6 @@ window.GAME_DATA = {
         talk: 3,
         dance: 1,
         party: 1
-      },
-      easyStats: {
-        talk: 4,
-        dance: 1,
-        party: 2
       },
       passiveType: "room_affinity",
       traitName: "現世繋ぎの語らい",
@@ -257,11 +247,6 @@ window.GAME_DATA = {
       accentColor: "#c92a42",
       stats: {
         talk: 2,
-        dance: 3,
-        party: 1
-      },
-      easyStats: {
-        talk: 3,
         dance: 3,
         party: 1
       },
@@ -291,11 +276,6 @@ window.GAME_DATA = {
         dance: 1,
         party: 2
       },
-      easyStats: {
-        talk: 3,
-        dance: 1,
-        party: 3
-      },
       passiveType: "reduce_penalty_on_fail",
       passiveValue: 1,
       traitName: "宴会場の取り成し",
@@ -322,11 +302,6 @@ window.GAME_DATA = {
         dance: 4,
         party: 1
       },
-      easyStats: {
-        talk: 1,
-        dance: 3,
-        party: 3
-      },
       passiveType: "bonus_spirit_on_success",
       passiveValue: 1,
       traitName: "宵闇に響く美声",
@@ -349,11 +324,6 @@ window.GAME_DATA = {
       imagePath: "image/nyaru.png",
       accentColor: "#c92a2a",
       stats: {
-        talk: 2,
-        dance: 2,
-        party: 2
-      },
-      easyStats: {
         talk: 2,
         dance: 2,
         party: 2
@@ -384,11 +354,6 @@ window.GAME_DATA = {
         dance: 1,
         party: 1
       },
-      easyStats: {
-        talk: 4,
-        dance: 1,
-        party: 1
-      },
       passiveType: "veteran_maid",
       passiveValue: 1,
       traitName: "古参の目配り",
@@ -415,23 +380,100 @@ window.GAME_DATA = {
         dance: 2,
         party: 2
       },
-      easyStats: {
-        talk: 2,
-        dance: 2,
-        party: 2
-      },
       passiveType: "composite_specialist",
-      easyPassiveType: "all_rounder_maid",
       passiveValue: 1,
       traitName: "そつなき給仕",
       traitDesc: "複合要求（2属性）の客人に対して全能力+1",
-      easyTraitDesc: "お座敷の得意属性以外の能力も+1される（どのお座敷でも全能力3として対応）",
       cooldownTurns: 0,
       quote: "「女中の四葩でございます。語らいも神楽も宴の席も、どうぞ安心してお任せくださいませ」",
       endingQuotes: {
         true: "「すべてのお座敷が滞りなく整い、実に清々しい夜明けですね。素晴らしいご采配でした。」",
         normal: "「無事に五夜を勤め上げられましたね。お役に立てたなら何よりでございます。」",
         bad: "「私の目配りが届かず申し訳ございません……。次はどのようなお座敷もそつなく整えてみせます。」"
+      }
+    },
+    // 11. 女中・銀（ガチャ。立ち絵は未着手のため imagePath は空）
+    {
+      id: "cast_gin",
+      name: "銀",
+      title: "白銀女中",
+      fullName: "女中・銀",
+      kanjiWatermark: "銀",
+      imagePath: "",
+      accentColor: "#b7c4d4",
+      pool: "gacha",
+      gachaWeight: 1,
+      stats: {
+        talk: 2,
+        dance: 3,
+        party: 1
+      },
+      passiveType: "exact_clear_spirit",
+      passiveValue: 1,
+      traitName: "銀鏡の見立て",
+      traitDesc: "客人の要求をすべてちょうど満たして成功したとき、『雅』+1を得る（超過した成功では発動しない）",
+      cooldownTurns: 0,
+      quote: "（仮）「銀糸の帳面を預かる女中、銀と申します。過不足のない神楽で、魂を静かに現世へ還しましょう」",
+      endingQuotes: {
+        true: "（仮）「過不足のない五夜でした。帳面の数字まで、きれいです。」",
+        normal: "（仮）「五夜、勤め上げました。次はもう少し、寸分の狂いなく。」",
+        bad: "（仮）「帳面が乱れました。次の夜は、私が目を通します。」"
+      }
+    },
+    // 12. 女中・あんのん（ガチャ。立ち絵は未着手のため imagePath は空）
+    {
+      id: "cast_annon",
+      name: "あんのん",
+      title: "安穏女中",
+      fullName: "女中・あんのん",
+      kanjiWatermark: "安",
+      imagePath: "",
+      accentColor: "#7d9a78",
+      pool: "gacha",
+      gachaWeight: 1,
+      stats: {
+        talk: 3,
+        dance: 1,
+        party: 2
+      },
+      passiveType: "reduce_reputation_penalty",
+      passiveValue: 1,
+      traitName: "安穏の茶",
+      traitDesc: "おもてなし失敗時、『評判』のペナルティを1軽減する（雅のペナルティはそのまま）",
+      cooldownTurns: 0,
+      quote: "（仮）「女中のあんのんです。熱いお茶をどうぞ。少し休めば、魂も現世の方を向きますよ」",
+      endingQuotes: {
+        true: "（仮）「みなさん、いい顔で還られました。お茶のお代わり、いかがです？」",
+        normal: "（仮）「大きな崩れはなく済みましたね。肩の力を抜いてください。」",
+        bad: "（仮）「今夜はお茶が追いつきませんでした。次は私が先に座を温めます。」"
+      }
+    },
+    // 13. 女中・紫苑（ガチャ。立ち絵は未着手のため imagePath は空）
+    {
+      id: "cast_shion",
+      name: "紫苑",
+      title: "紫苑女中",
+      fullName: "女中・紫苑",
+      kanjiWatermark: "苑",
+      imagePath: "",
+      accentColor: "#7a5ea7",
+      pool: "gacha",
+      gachaWeight: 1,
+      stats: {
+        talk: 1,
+        dance: 3,
+        party: 2
+      },
+      passiveType: "dance_party_echo",
+      passiveValue: 1,
+      traitName: "紫苑の残香",
+      traitDesc: "「大広間・神楽舞台」か「彼岸月見の宴席」に置くと、得意でないほうの【神楽】か【座興】にも+1される",
+      cooldownTurns: 0,
+      quote: "（仮）「紫苑でございます。神楽のあとにも、宴の香が残るように。どうぞお任せください」",
+      endingQuotes: {
+        true: "（仮）「舞台にも宴席にも、香が残りました。良い夜でございます。」",
+        normal: "（仮）「五夜の香が、静かに消えました。また灯しましょう。」",
+        bad: "（仮）「香が途切れました。次の夜は、舞台と宴席の両方を見ます。」"
       }
     }
   ],
@@ -864,6 +906,72 @@ window.GAME_DATA = {
           castLine: "「お客さま、常世の怪しい膳よりも、私がお酌する清らかな祝酒をどうぞ。ちょうど良い加減でお相手いたしますよ」",
           visitorLine: "「いやあ、四葩さんの絶妙な気配りのおかげで悪酔いせずに済んだわい！ ありがとうよ！」",
           narration: "四葩のそつない座興によりヨモツヘグイの誘惑は払われ、酔客は無事に現世へと帰っていった。"
+        }
+      }
+    },
+
+    // 11. 女中・銀（仮台詞）
+    cast_gin: {
+      defaultCastLine: "（仮）「女中の銀です。要求どおり、過不足なく。これで黄泉平坂は開きます」",
+      byVisitor: {
+        vis_dancelover: {
+          castLine: "（仮）「貴人さま。神楽は、求められる寸法ちょうどに。余分な揺らぎは消し、魂を鎮めます」",
+          visitorLine: "（仮）「ちょうど、この調べが欲しかった……。銀どのの神楽で、現世がはっきり見える」",
+          narration: "（仮）銀の寸分違わぬ神楽が貴人の魂を安定させ、黄泉平坂へと送り出した。"
+        },
+        vis_patron: {
+          castLine: "（仮）「大旦那さま。舞台の神楽を、過不足なく重ねてみます」",
+          visitorLine: "（仮）「見事な見立てだ。この神楽で、未練の寸法がぴたりと消えたぞ」",
+          narration: "（仮）銀鏡の見立てどおり大旦那の魂は鎮まり、八つ槌車の提灯に一礼して現世へ還った。"
+        },
+        vis_child: {
+          castLine: "（仮）「小さなお客さま。難しい話はしません。ちょうど良い語らいだけで、お家へ還しましょう」",
+          visitorLine: "（仮）「うん。銀お姉ちゃん、やさしい。もう帰るね」",
+          narration: "（仮）過不足のない語らいで童子は安心して、黄泉平坂を戻っていった。"
+        }
+      }
+    },
+
+    // 12. 女中・あんのん（仮台詞）
+    cast_annon: {
+      defaultCastLine: "（仮）「あんのんです。失敗しても、評判の傷はお茶で半分にしましょう。さあ、現世へ」",
+      byVisitor: {
+        vis_traveler: {
+          castLine: "（仮）「旅のお方、まずはお茶を。現世のお話は、急がなくて大丈夫ですよ」",
+          visitorLine: "（仮）「ああ、このお茶で肩が下りた。あんのんさん、帰る道を思い出せたよ」",
+          narration: "（仮）あんのんの茶と語らいで旅人の魂は落ち着き、黄泉平坂から現世へ還った。"
+        },
+        vis_incognito: {
+          castLine: "（仮）「名前が出てこなくても、お茶の温かさは残ります。少しずつ、一緒に思い出しましょう」",
+          visitorLine: "（仮）「あんのんさんの声を聞いたら、自分の名前が戻ってきました」",
+          narration: "（仮）安穏の給仕が忘却をほどき、迷い人は静かに現世への坂を登った。"
+        },
+        vis_child: {
+          castLine: "（仮）「こわくないですよ。甘いお茶を飲んで、お家の人の話を聞かせてくださいね」",
+          visitorLine: "（仮）「あったかい。あんのんお姉ちゃん、ありがとう。ママのところへ帰る」",
+          narration: "（仮）あんのんの見守りで童子は笑顔のまま、黄泉平坂を戻っていった。"
+        }
+      }
+    },
+
+    // 13. 女中・紫苑（仮台詞）
+    cast_shion: {
+      defaultCastLine: "（仮）「紫苑です。神楽の席にも宴の席にも、もう一方の香を残して送り還します」",
+      byVisitor: {
+        vis_dancelover: {
+          castLine: "（仮）「貴人さま。舞台の神楽に、宴の残香を一滴。魂が静まる調べです」",
+          visitorLine: "（仮）「神楽のあとに、酒の香まで残るとは。紫苑どの、良い席だった」",
+          narration: "（仮）紫苑の残香が舞台に広がり、貴人は満ち足りて現世へ還った。"
+        },
+        vis_drinker: {
+          castLine: "（仮）「お客さま。宴の座興に、神楽の余韻を添えます。常世の膳より、こちらの盃を」",
+          visitorLine: "（仮）「紫苑さんの酌は、酔っても足が地につく。現世へ帰れるよ」",
+          narration: "（仮）残香の座興でヨモツヘグイは遠のき、酔客は黄泉平坂へ向かった。"
+        },
+        vis_playboy: {
+          castLine: "（仮）「通なお客さま。神楽と座興、どちらか一方では足りません。両方の香で、目を覚ましましょう」",
+          visitorLine: "（仮）「粋だね、紫苑ちゃん。常世の酒より、今の席がいいよ」",
+          narration: "（仮）紫苑の残香で遊び人は正気を取り戻し、現世への坂を選んだ。"
         }
       }
     }

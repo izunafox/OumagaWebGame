@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Serif+JP:wght@300;400;700&family=Shippori+Mincho:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261203_1">
+  <link rel="stylesheet" href="style.css?v=20261203_3">
 </head>
 <body>
   <!-- BGMオーディオ要素（再生開始まで読み込まない。タイトルでの自動再生と、ブロック時の初回操作アンロックは従来どおり） -->
@@ -115,11 +115,11 @@
         <div class="difficulty-btn-group">
           <button type="button" class="btn-difficulty active" data-difficulty="normal" aria-pressed="true">
             <span class="diff-name">標準</span>
-            <span class="diff-sub">能力合計6以下・常世疲労あり</span>
+            <span class="diff-sub">客人の要求どおり</span>
           </button>
           <button type="button" class="btn-difficulty" data-difficulty="easy" aria-pressed="false">
             <span class="diff-name">易しい</span>
-            <span class="diff-sub">従来のゆとりあるバランス</span>
+            <span class="diff-sub">要求を1下げる</span>
           </button>
         </div>
       </div>
@@ -131,6 +131,12 @@
         <a id="btn-title-switch-view" class="btn-secondary btn-title-sub" href="mobile.html" data-switch-view="mobile">
           📱 スマホ版
         </a>
+        <button id="btn-title-deck" class="btn-secondary btn-title-sub" type="button">
+          🎴 山札を組む
+        </button>
+        <button id="btn-title-gacha" class="btn-secondary btn-title-sub" type="button">
+          🔔 誘魅を招く
+        </button>
         <button id="btn-title-start" class="btn-primary btn-title-large" type="button">
           🏮 暖簾をくぐる（手引書へ）
         </button>
@@ -168,8 +174,8 @@
           <div class="intro-step-num">参</div>
           <h3>誘魅巫女の山札と「帳場の呼び鈴」</h3>
           <p>
-            紅・黒の<strong>ヒガン石</strong>を身に付けた全10名の<strong>誘魅（いざなみ）</strong>山札から毎夜<strong>5名</strong>が手札に配られます。<br>
-            手札が合わない時は、1夜に1回だけ<strong>「🔔 呼び鈴（雅-1）」</strong>で未配置の誘魅を引き直せます。
+            所持している誘魅から組んだ<strong>山札10名</strong>から、毎夜<strong>5名</strong>が手札に配られます。<br>
+            手札が合わない時は、1夜に1回だけ<strong>「🔔 呼び鈴（雅-1）」</strong>で未配置の誘魅を引き直せます。五夜を守り抜くと、女中を招く権利を1つ得ます。
           </p>
         </div>
 
@@ -178,7 +184,7 @@
           <h3>座敷ボーナスと主「女将・常世」</h3>
           <p>
             各お座敷には得意属性<strong>+1</strong>（相性の良い誘魅なら<strong>+2</strong>、帳場頭・にゃるなら<strong>+3</strong>）があります。<br>
-            標準の女将・常世（話4/神4/興4）は配置に<strong>「雅」を1消費</strong>し、雅が1以下では置けません。使ったあと<strong>2夜は疲労で全能力-2</strong>です。易しいでは疲労がなく、一部の能力と特性が以前の値に戻ります。
+            女将・常世（話4/神4/興4）は能力合計の例外です。配置に<strong>「雅」を1消費</strong>し、雅が1以下では置けません。使ったあと<strong>2夜は疲労で全能力-2</strong>です。易しいでも誘魅は同じで、客人の要求だけが1下がります（最低1）。
           </p>
         </div>
       </div>
@@ -415,8 +421,15 @@
 
         <!-- アクションボタン（リトライ ＆ Xシェア） -->
         <footer class="ending-actions">
+          <p id="ending-gacha-note" class="ending-gacha-note"></p>
+          <button id="btn-ending-gacha" class="btn-secondary btn-ending-gacha is-hidden" type="button">
+            🔔 誘魅を招く
+          </button>
           <button id="btn-ending-retry" class="btn-primary btn-ending-retry" type="button">
             🏮 もう一度帳場に立つ（リトライ）
+          </button>
+          <button id="btn-ending-title" class="btn-secondary btn-ending-title" type="button">
+            タイトルへ戻る
           </button>
           <button id="btn-ending-share" class="btn-x-share" type="button">
             <span class="x-logo" aria-hidden="true">𝕏</span> 結果をX（Twitter）で呟く
@@ -438,12 +451,13 @@
         <p>ここは現世と常世の狭間にある死者の店、彼岸旅館<strong>「逢曲時（おうまがとき）」</strong>。<br>あなたは帳場預かりとして、<strong>全五夜</strong>にわたり何かの拍子に現世から魂が離れて迷い込んだ人間たちを<strong>誘魅巫女（いざなみのみこ）</strong>の神楽でもてなし、竹林を割く坂<strong>“黄泉平坂（よもつひらさか）”</strong>より現世へ送り還しつつ、宿の<strong>「🏮 評判（初期3／最大5）」</strong>と<strong>「🪭 雅（初期4／最大5）」</strong>を守り抜かねばなりません。</p>
         <ul>
           <li><strong>一、宵の口（迷い人来訪＆ドロー）：</strong>「大広間・神楽舞台」「竹林望む離れ座敷」「彼岸月見の宴席」の3部屋に迷い人が訪れます。客人はそれぞれ魂を安定させるための<strong>💬【話術】・🪭【神楽】・🍶【座興】</strong>の要求値（後半の夜は複合要求や要求5も出現）を持っています。<br>
-          また、紅や黒の<strong>ヒガン石</strong>を身に付けた全10名の誘魅（いざなみ）山札からランダムで<strong>5名</strong>が手札として配られます。</li>
+          また、所持している誘魅から組んだ<strong>山札10名</strong>からランダムで<strong>5名</strong>が手札として配られます。五夜を評判と雅が残ったまま終えると、女中を招く権利を1つ得ます。</li>
           <li><strong>二、逢曲時（誘魅配置＆呼び鈴）：</strong>手札の誘魅から各お座敷に1名ずつ配置します。<br>
           ※<strong>「🔔 呼び鈴（手札入替）」：</strong>1夜に1回だけ<strong>「雅」を1消費</strong>して、未配置の手札をすべて山札に戻し、新しく引き直すことができます。</li>
           <li><strong>三、【女将の威光（八つ槌車）】女将・常世と個性豊かな誘魅巫女：</strong><br>
-          ・<strong>女将・常世（標準 話4/神4/興4）：</strong>配置時に「雅」を1消費します（外せば返却／雅が1以下のときは配置不可）。標準では使ったあと2夜、疲労で全能力-2。易しいでは疲労がありません。<br>
-          ・標準の一例：<strong>芸者・ハルカ（神3）</strong>、<strong>獄門鬼女中・ならく（興4。宴席で成功すると評判+1、失敗すると評判-1）</strong>、<strong>猫の誘魅・まりん（話3。離れでさらに+1）</strong>、<strong>強キ鬼・月下香（話2。成功時評判+1）</strong>、<strong>歌姫・るちゃ！（神4。成功時雅+1）</strong>、<strong>蒼き九尾・玉藻（失敗ペナルティ1軽減）</strong>、<strong>帳場頭・にゃる（座敷ボーナスを+3）</strong>、<strong>古参女中・らぼ（話3）</strong>、<strong>紫陽花女中・四葩（複合要求で全能力+1）</strong>。易しいではハルカ神4、ならくは宴席の座興+2、らぼは話4、四葩はどの座敷でも全能力3、月下香は話3です。</li>
+          ・<strong>女将・常世（話4/神4/興4）：</strong>能力合計の例外です。配置時に「雅」を1消費します（外せば返却／雅が1以下のときは配置不可）。使ったあと2夜、疲労で全能力-2。標準でも易しいでも同じです。<br>
+          ・<strong>芸者・ハルカ（神3）</strong>、<strong>獄門鬼女中・ならく（興4。宴席で成功すると評判+1、失敗すると評判-1）</strong>、<strong>猫の誘魅・まりん（話3。離れでさらに+1）</strong>、<strong>強キ鬼・月下香（話2。成功時評判+1）</strong>、<strong>歌姫・るちゃ！（神4。成功時雅+1）</strong>、<strong>蒼き九尾・玉藻（失敗ペナルティ1軽減）</strong>、<strong>帳場頭・にゃる（座敷ボーナスを+3）</strong>、<strong>古参女中・らぼ（話3）</strong>、<strong>紫陽花女中・四葩（複合要求で全能力+1）</strong>。招きの<strong>銀（神3・ちょうど成功で雅+1）</strong>、<strong>あんのん（神1。失敗時に評判を1軽減）</strong>、<strong>紫苑（興2。舞台と宴席でもう一方+1）</strong>も、易しいで能力は変わりません。<br>
+          ・<strong>易しい</strong>は誘魅を変えず、客人の要求を1下げます（最低1）。要求5の客人は、これまでどおり得意の座敷に来ます。</li>
           <li><strong>四、黄泉平坂（送り還し判定）〜夜明け：</strong>要求値を満たせば<strong>【神楽成就（黄泉平坂より現世へ還る）】</strong>となり会話カットインが発生！ 不足や未配置の場合は悪霊の<strong>【ヨモツヘグイの誘惑（常世へ惹かれる）】</strong>となります。「評判」または「雅」が <strong>0</strong> になるとゲームオーバー。第五夜を乗り切ればクリアです！</li>
         </ul>
       </div>
@@ -460,7 +474,8 @@
     <button id="btn-debug-bad" class="btn-debug-end" type="button" data-debug-ending="bad">[Debug: Bad]</button>
   </div>
 
-  <script src="data.js?v=20261203_2"></script>
-  <script src="app.js?v=20261203_1"></script>
+  <script src="data.js?v=20261203_3"></script>
+  <script src="password.js?v=20261203_3"></script>
+  <script src="app.js?v=20261203_3"></script>
 </body>
 </html>
