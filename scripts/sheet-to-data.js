@@ -40,11 +40,6 @@ const CARD_HEADERS = [
   "accentColor",
   "状態",
   "メモ",
-  "易しい話術",
-  "易しい神楽",
-  "易しい座興",
-  "易しいtraitDesc",
-  "易しいpassiveType",
   "fatigueTurns",
   "fatiguePenalty"
 ];
@@ -106,6 +101,14 @@ const MANAGED_CAST_KEYS = new Set([
   "fatigueTurns",
   "fatiguePenalty"
 ]);
+const LEGACY_EASY_COLUMNS = [
+  "易しい話術",
+  "易しい神楽",
+  "易しい座興",
+  "易しいtraitDesc",
+  "易しいpassiveType"
+];
+const STAT_TOTAL_LIMIT = 6;
 const MAX_CASTS = 15;
 
 function loadGame(filePath) {
@@ -289,11 +292,6 @@ function exportSheets(game) {
     accentColor: cast.accentColor || "",
     状態: "実装済み",
     メモ: "",
-    易しい話術: cast.easyStats ? cast.easyStats.talk : "",
-    易しい神楽: cast.easyStats ? cast.easyStats.dance : "",
-    易しい座興: cast.easyStats ? cast.easyStats.party : "",
-    易しいtraitDesc: cast.easyTraitDesc || "",
-    易しいpassiveType: cast.easyPassiveType || "",
     fatigueTurns: cast.fatigueTurns == null ? "" : cast.fatigueTurns,
     fatiguePenalty: cast.fatiguePenalty == null ? "" : cast.fatiguePenalty
   }));
@@ -368,6 +366,9 @@ function buildFromSheets(game) {
   const notes = [];
   const cardRows = recordsFromCsv(CARDS_PATH, CARD_HEADERS);
   const lineRows = recordsFromCsv(LINES_PATH, LINE_HEADERS);
+  if (cardRows.some((row) => LEGACY_EASY_COLUMNS.some((column) => Object.prototype.hasOwnProperty.call(row, column)))) {
+    notes.push("易しい用の旧列は読み飛ばします。難易度では誘魅の能力を変えません。");
+  }
   const seen = new Set();
   const included = [];
   const skippedIds = new Set();
@@ -418,28 +419,11 @@ function buildFromSheets(game) {
     if (passiveType && !KNOWN_PASSIVES.has(passiveType)) {
       warnings.push(`${row.__row}行目: passiveType「${passiveType}」はゲーム側の判定にまだありません。効果を出すには app.js の対応が必要です。`);
     }
-    const easyTalkBlank = isBlankCell(row["易しい話術"]);
-    const easyDanceBlank = isBlankCell(row["易しい神楽"]);
-    const easyPartyBlank = isBlankCell(row["易しい座興"]);
-    let easyStats = null;
-    if (!(easyTalkBlank && easyDanceBlank && easyPartyBlank)) {
-      if (easyTalkBlank || easyDanceBlank || easyPartyBlank) {
-        errors.push(`${row.__row}行目: 易しい話術・易しい神楽・易しい座興は、3つとも書くか、3つとも空欄にしてください。`);
-      } else {
-        const easyTalk = optionalNumber(row["易しい話術"]);
-        const easyDance = optionalNumber(row["易しい神楽"]);
-        const easyParty = optionalNumber(row["易しい座興"]);
-        if ([easyTalk, easyDance, easyParty].some((value) => Number.isNaN(value) || value == null)) {
-          errors.push(`${row.__row}行目: 易しい話術・易しい神楽・易しい座興は数値にしてください。`);
-        } else {
-          easyStats = { talk: easyTalk, dance: easyDance, party: easyParty };
-        }
-      }
-    }
-    const easyTraitDesc = isBlankCell(row["易しいtraitDesc"]) ? "" : String(row["易しいtraitDesc"]).trim();
-    const easyPassiveType = isBlankCell(row["易しいpassiveType"]) ? "" : String(row["易しいpassiveType"]).trim();
-    if (easyPassiveType && !KNOWN_PASSIVES.has(easyPassiveType)) {
-      warnings.push(`${row.__row}行目: 易しいpassiveType「${easyPassiveType}」はゲーム側の判定にまだありません。効果を出すには app.js の対応が必要です。`);
+    const statTotal = talk + dance + party;
+    if (statTotal > STAT_TOTAL_LIMIT && !truthy(row.isSpecialSSR)) {
+      errors.push(
+        `${row.__row}行目: ${name || id} の能力合計は ${statTotal} です。これから足す誘魅は合計 ${STAT_TOTAL_LIMIT} 以下にしてください。合計を超えてよいのは isSpecialSSR（今は女将・常世）だけです。`
+      );
     }
     const fatigueTurns = optionalNumber(row.fatigueTurns);
     const fatiguePenalty = optionalNumber(row.fatiguePenalty);
@@ -463,9 +447,6 @@ function buildFromSheets(game) {
       quote: "",
       endingQuotes: {}
     });
-    if (easyStats) cast.easyStats = easyStats;
-    if (easyTraitDesc) cast.easyTraitDesc = easyTraitDesc;
-    if (easyPassiveType) cast.easyPassiveType = easyPassiveType;
     if (fatigueTurns != null) cast.fatigueTurns = fatigueTurns;
     if (fatiguePenalty != null) cast.fatiguePenalty = fatiguePenalty;
     if (truthy(row.isSpecialSSR)) cast.isSpecialSSR = true;
@@ -579,15 +560,6 @@ function canonCast(cast) {
       bad: (cast.endingQuotes && cast.endingQuotes.bad) || ""
     }
   };
-  if (cast.easyStats) {
-    out.easyStats = {
-      talk: cast.easyStats.talk,
-      dance: cast.easyStats.dance,
-      party: cast.easyStats.party
-    };
-  }
-  if (cast.easyPassiveType) out.easyPassiveType = cast.easyPassiveType;
-  if (cast.easyTraitDesc) out.easyTraitDesc = cast.easyTraitDesc;
   if (cast.fatigueTurns != null && cast.fatigueTurns !== "") out.fatigueTurns = cast.fatigueTurns;
   if (cast.fatiguePenalty != null && cast.fatiguePenalty !== "") out.fatiguePenalty = cast.fatiguePenalty;
   Object.assign(out, extraCastFields(cast));
@@ -653,21 +625,12 @@ function emitCast(cast) {
   lines.push(`        dance: ${cast.stats.dance},`);
   lines.push(`        party: ${cast.stats.party}`);
   lines.push("      },");
-  if (cast.easyStats) {
-    lines.push("      easyStats: {");
-    lines.push(`        talk: ${cast.easyStats.talk},`);
-    lines.push(`        dance: ${cast.easyStats.dance},`);
-    lines.push(`        party: ${cast.easyStats.party}`);
-    lines.push("      },");
-  }
   if (cast.fatigueTurns != null && cast.fatigueTurns !== "") push("fatigueTurns", String(cast.fatigueTurns));
   if (cast.fatiguePenalty != null && cast.fatiguePenalty !== "") push("fatiguePenalty", String(cast.fatiguePenalty));
   push("passiveType", jsString(cast.passiveType || ""));
-  if (cast.easyPassiveType) push("easyPassiveType", jsString(cast.easyPassiveType));
   if (cast.passiveValue != null && cast.passiveValue !== "") push("passiveValue", String(cast.passiveValue));
   push("traitName", jsString(cast.traitName || ""));
   push("traitDesc", jsString(cast.traitDesc || ""));
-  if (cast.easyTraitDesc) push("easyTraitDesc", jsString(cast.easyTraitDesc));
   push("cooldownTurns", String(cast.cooldownTurns || 0));
   if (cast.pool === "gacha") {
     push("pool", jsString("gacha"));
