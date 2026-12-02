@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Serif+JP:wght@300;400;700&family=Shippori+Mincho:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="mobile.css?v=20261202_5">
+  <link rel="stylesheet" href="mobile.css?v=20261203_2">
 </head>
 <body>
   <!-- BGMオーディオ要素（再生開始まで読み込まない。タイトルでの自動再生と、ブロック時の初回操作アンロックは従来どおり） -->
@@ -87,6 +87,20 @@
         <strong>“黄泉平坂（よもつひらさか）”</strong>より現世へ送り還しましょう。
       </p>
 
+      <div class="difficulty-selector" role="radiogroup" aria-label="難易度選択">
+        <span class="difficulty-selector-label">難易度</span>
+        <div class="difficulty-btn-group">
+          <button type="button" class="btn-difficulty active" data-difficulty="normal" aria-pressed="true">
+            <span class="diff-name">標準</span>
+            <span class="diff-sub">能力6以下・常世疲労</span>
+          </button>
+          <button type="button" class="btn-difficulty" data-difficulty="easy" aria-pressed="false">
+            <span class="diff-name">易しい</span>
+            <span class="diff-sub">従来の簡単バランス</span>
+          </button>
+        </div>
+      </div>
+
       <div class="title-actions">
         <button id="btn-title-start" class="btn-primary btn-title-large" type="button">
           🏮 暖簾をくぐる（手引書へ）
@@ -143,7 +157,7 @@
           <div class="intro-step-num">肆</div>
           <h3>座敷ボーナスと切り札「女将・常世」</h3>
           <p>
-            各お座敷には得意属性<strong>+1〜+3</strong>のボーナスあり。全能力4の<strong>「女将・常世」</strong>は配置時に<strong>雅を1消費</strong>する切り札です。
+            各お座敷には得意属性<strong>+1〜+3</strong>。標準の<strong>「女将・常世」</strong>（4/4/4）は配置に<strong>雅を1消費</strong>（雅1以下は不可）。使ったあと<strong>2夜は全能力-2</strong>。易しいでは疲労がなく、一部の能力が以前の値です。
           </p>
         </div>
       </div>
@@ -170,6 +184,7 @@
           <div class="night-indicator">
             <span id="night-count" class="night-value">第一夜</span>
             <span id="night-total" class="night-total">/ 全五夜</span>
+            <span id="difficulty-badge" class="difficulty-badge">標準</span>
           </div>
         </div>
 
@@ -389,13 +404,13 @@
           <li><strong>一、簡単2タップ配置：</strong>画面下部の手札を<strong>左右にスワイプ</strong>して誘魅を選び、<strong>タップで選択 → 配置したいお座敷をタップ</strong>すると配置できます。</li>
           <li><strong>二、呼び鈴（手札入替）：</strong>1夜に1回だけ<strong>「雅」を1消費</strong>して、未配置の手札を山札から引き直せます。</li>
           <li><strong>三、全10名の誘魅巫女：</strong><br>
-          ・<strong>女将・常世（4/4/4）</strong>：配置時に雅-1（解除で返却）<br>
-          ・<strong>ハルカ（神4）</strong>／<strong>ならく（興4）</strong>／<strong>まりん（話4）</strong>：得意座敷でさらに+1<br>
-          ・<strong>月下香</strong>：成功時評判+1 ／ <strong>るちゃ！</strong>：成功時雅+1 ／ <strong>玉藻</strong>：失敗ペナルティ1軽減<br>
+          ・<strong>女将・常世（4/4/4）</strong>：配置時に雅-1（解除で返却／雅1以下は不可）。標準は使用後2夜、全能力-2。易しいは疲労なし<br>
+          ・<strong>ハルカ（神3）</strong>／<strong>ならく（興4・宴席で成功なら評判+1、失敗なら-1）</strong>／<strong>まりん（話3）</strong>。易しいではハルカ神4、ならくは宴席+2<br>
+          ・<strong>月下香（話2）</strong>：成功時評判+1 ／ <strong>るちゃ！（神4）</strong>：成功時雅+1 ／ <strong>玉藻</strong>：失敗ペナルティ1軽減<br>
           ・<strong>にゃる</strong>：座敷ボーナスを+3にする<br>
-          ・<strong>らぼ（話4）</strong>：他座敷の話術+1＆成功時に3以下の評判か雅を+1回復<br>
-          ・<strong>四葩（2/2/2）</strong>：どの座敷でも全能力3として対応<br>
-          ・招きの女中：<strong>銀</strong>（神3・ちょうど成功で雅+1）／<strong>あんのん</strong>（失敗時に評判を1軽減）／<strong>紫苑</strong>（舞台と宴席でもう一方+1）</li>
+          ・<strong>らぼ（話3）</strong>：他座敷の話術+1＆成功時に3以下の評判か雅を+1回復（易しいは話4）<br>
+          ・<strong>四葩（2/2/2）</strong>：標準は複合要求で全能力+1。易しいはどの座敷でも全能力3<br>
+          ・招き：<strong>銀</strong>（神3・ちょうど成功で雅+1）／<strong>あんのん</strong>（標準は神1、易しいは神2）／<strong>紫苑</strong>（標準は興2、易しいは興3）</li>
         </ul>
       </div>
       <div class="modal-actions">
@@ -411,8 +426,8 @@
     <button id="btn-debug-bad" class="btn-debug-end" type="button" data-debug-ending="bad">[Bad]</button>
   </div>
 
-  <script src="data.js?v=20261202_4"></script>
-  <script src="password.js?v=20261202_5"></script>
-  <script src="app.js?v=20261202_5"></script>
+  <script src="data.js?v=20261203_2"></script>
+  <script src="password.js?v=20261203_2"></script>
+  <script src="app.js?v=20261203_2"></script>
 </body>
 </html>

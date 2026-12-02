@@ -1,0 +1,3164 @@
+@charset "UTF-8";
+
+/* ==========================================================================
+   『逢曲時 帳場録（おうまがとき ちょうばろく）』 スタイルシート
+   公式ページ（https://oumagatoki.pages.dev/world）準拠カラーパレット:
+   - 常世の漆黒 (#0a0a0d / #141218)
+   - 八つ槌車の黄金 (#d4af37 / #f3e5ab)
+   - 彼岸花・紅ヒガン石の深紅 (#c92a2a / #8b0000)
+   - 黒ヒガン石の怨毒紫黒 (#1a1022 / #7c4dff)
+   - 和紙の生成り色 (#f4eed7)
+   ========================================================================== */
+
+:root {
+  --c-bg-deep: #0a0a0d;
+  --c-bg-panel: #15131a;
+  --c-bg-wood: #1f1716;
+  --c-crimson: #c92a2a;
+  --c-crimson-deep: #8b0000;
+  --c-crimson-glow: rgba(201, 42, 42, 0.58);
+  --c-amber: #d4af37;
+  --c-amber-light: #f3e5ab;
+  --c-amber-soft: rgba(212, 175, 55, 0.25);
+  --c-washi: #f4eed7;
+  --c-washi-dark: #dfd3b3;
+  --c-ink: #1e1918;
+  --c-ink-muted: #574d40;
+
+  --c-talk: #3b7a9e;
+  --c-dance: #c92a42;
+  --c-party: #c89628;
+
+  --font-serif: "Shippori Mincho", "Noto Serif JP", "Yu Mincho", serif;
+  --font-heading: "Cinzel", "Shippori Mincho", "Noto Serif JP", serif;
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.78);
+  --border-gold: 1px solid rgba(212, 175, 55, 0.38);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html.is-in-play,
+body.is-in-play {
+  overscroll-behavior-y: none;
+}
+
+html, body {
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--c-bg-deep);
+  color: var(--c-washi);
+  font-family: var(--font-serif);
+  overflow: auto;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 背景パーティクル＆竹林・彼岸オーバーレイ */
+#bg-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 20%, rgba(212, 175, 55, 0.08) 0%, transparent 60%),
+    radial-gradient(circle at 15% 80%, rgba(139, 0, 0, 0.14) 0%, transparent 55%),
+    radial-gradient(circle at 85% 80%, rgba(139, 0, 0, 0.14) 0%, transparent 55%),
+    radial-gradient(circle at 50% 50%, transparent 50%, rgba(5, 5, 8, 0.9) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(212, 175, 55, 0.012) 0px,
+      rgba(212, 175, 55, 0.012) 1px,
+      transparent 1px,
+      transparent 28px
+    );
+}
+
+/* 共通：八つ槌車SVGアイコン */
+.kamon-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 共通：ヒガン石ドット（紅・黒・八つ槌車金） */
+.stone-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: middle;
+  transform: rotate(45deg);
+}
+
+.stone-dot.stone-red {
+  background: radial-gradient(circle at 35% 35%, #ff7b89, #c9182a 70%, #5e0008 100%);
+  box-shadow: 0 0 7px rgba(255, 45, 65, 0.9);
+  border: 1px solid #ff9eaa;
+}
+
+.stone-dot.stone-black {
+  background: radial-gradient(circle at 35% 35%, #6e5285, #140d1c 65%, #050208 100%);
+  box-shadow: 0 0 7px rgba(155, 89, 182, 0.85);
+  border: 1px solid #a27bbf;
+}
+
+.stone-dot.stone-gold {
+  background: radial-gradient(circle at 35% 35%, #fff3b8, #d4af37 70%, #7a5c08 100%);
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.95);
+  border: 1px solid #ffe885;
+}
+
+/* メインレイアウト（ブラウザサイズに合わせて伸縮し、レイアウトが崩れる最小サイズ以下には縮小しない） */
+.app-container {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1760px;
+  min-width: 1260px;
+  height: 100vh;
+  min-height: 740px;
+  margin: 0 auto;
+  padding: clamp(6px, 0.9vh, 10px) clamp(12px, 1.3vw, 20px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(6px, 0.9vh, 10px);
+}
+
+/* ==========================================================================
+   上部：コンパクトステータス＆ナビバー
+   ========================================================================== */
+.top-bar {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 14px;
+  align-items: center;
+  background: linear-gradient(180deg, rgba(22, 19, 26, 0.96), rgba(10, 10, 14, 0.96));
+  border: var(--border-gold);
+  border-top: 2px solid var(--c-amber);
+  border-radius: 6px;
+  padding: 6px 14px;
+  box-shadow: var(--shadow-card);
+}
+
+/* タイトルブロック（八つ槌車＋タイトル＋現在の夜） */
+.title-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 14px;
+  border-right: 1px solid rgba(212, 175, 55, 0.25);
+}
+
+.header-kamon {
+  width: 28px;
+  height: 28px;
+  color: var(--c-amber);
+  filter: drop-shadow(0 0 6px rgba(212, 175, 55, 0.45));
+  flex-shrink: 0;
+}
+
+.title-text h1 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--c-washi);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+.night-indicator {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  background: rgba(212, 175, 55, 0.14);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 4px;
+  padding: 4px 12px;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.night-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--c-amber);
+  text-shadow: 0 0 8px rgba(212, 175, 55, 0.45);
+}
+
+.night-total {
+  font-size: 0.8rem;
+  color: #cfc6b2;
+}
+
+/* 旅館ステータス（評判・雅を横並び表示） */
+.status-panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 14px;
+  background: rgba(8, 8, 12, 0.65);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  border-radius: 4px;
+}
+
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.status-icon {
+  font-size: 0.95rem;
+}
+
+.status-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.status-num {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--c-amber);
+  margin-left: 2px;
+}
+
+.token-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.token-pip {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: rgba(255, 255, 255, 0.04);
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.35s ease, box-shadow 0.35s ease;
+}
+
+.token-pip.active.reputation {
+  background: radial-gradient(circle at 35% 35%, #fff3b8, #d4af37 65%, #8a5a10 100%);
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.8);
+}
+
+.token-pip.active.spirit {
+  background: radial-gradient(circle at 35% 35%, #ff8fa3, #c9182a 65%, #590008 100%);
+  border-color: #ff99ac;
+  box-shadow: 0 0 8px rgba(201, 24, 42, 0.85);
+}
+
+.status-pulse-up {
+  animation: pulseUp 0.6s ease;
+}
+.status-pulse-down {
+  animation: pulseDown 0.6s ease;
+}
+
+@keyframes pulseUp {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); filter: brightness(1.35); }
+}
+
+@keyframes pulseDown {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); color: var(--c-crimson); }
+  75% { transform: translateX(4px); color: var(--c-crimson); }
+}
+
+/* 帳場録（状況説明ログ）＆サブボタン */
+.log-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.48);
+  border-radius: 4px;
+  padding: 8px 12px;
+  min-width: 0;
+  min-height: 72px;
+}
+
+.log-header-btns {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-sub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  background: rgba(212, 175, 55, 0.14);
+  color: var(--c-amber-light);
+  border: 1px solid rgba(212, 175, 55, 0.48);
+  border-radius: 3px;
+  padding: 4px 10px;
+  font-family: var(--font-serif);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-sub:hover {
+  background: var(--c-amber);
+  color: var(--c-bg-deep);
+}
+
+.log-entries {
+  flex: 1;
+  min-width: 0;
+  max-height: calc(1.5em * 3);
+  overflow: hidden;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #f6edd2;
+  display: block;
+  padding-right: 6px;
+}
+
+.log-entry {
+  white-space: normal;
+  word-break: break-word;
+  margin-bottom: 3px;
+  animation: fadeIn 0.3s ease;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.log-entries .log-entry:not(:first-child) {
+  display: none;
+}
+
+.log-entry:last-child {
+  margin-bottom: 0;
+}
+
+.log-entry.log-success {
+  color: #f3e5ab;
+}
+
+.log-entry.log-fail {
+  color: #ff8080;
+}
+
+/* ==========================================================================
+   中央：客室エリア（3部屋）
+   ========================================================================== */
+.rooms-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.rooms-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.1vw, 14px);
+  align-items: stretch;
+}
+
+/* 各客室ボード */
+.room-column {
+  position: relative;
+  background: linear-gradient(180deg, rgba(26, 18, 22, 0.95) 0%, rgba(12, 11, 16, 0.98) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.38);
+  border-top: 2px solid rgba(212, 175, 55, 0.65);
+  border-radius: 6px;
+  padding: 8px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  overflow: hidden;
+}
+
+.room-watermark {
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  font-size: 4.5rem;
+  font-weight: 800;
+  color: rgba(212, 175, 55, 0.04);
+  pointer-events: none;
+  user-select: none;
+  line-height: 1;
+}
+
+.room-column.drag-over,
+.room-column.selectable-target:hover {
+  border-color: var(--c-amber);
+  box-shadow: 0 0 20px rgba(212, 175, 55, 0.38), var(--shadow-card);
+  transform: translateY(-2px);
+}
+
+.room-column.selectable-target {
+  cursor: pointer;
+  border-color: rgba(212, 175, 55, 0.78);
+}
+
+/* 客室ヘッダー（1行コンパクト） */
+.room-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.22);
+  padding-bottom: 5px;
+  position: relative;
+  z-index: 1;
+}
+
+.room-name {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--c-washi);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.room-bonus-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(212, 175, 55, 0.14);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: var(--c-amber-light);
+  white-space: nowrap;
+}
+
+.room-affinity-sub {
+  font-size: 0.64rem;
+  color: #d6ccb8;
+  font-weight: 400;
+}
+
+/* 来訪者・迷い人カード（スリム2段構成） */
+.visitor-card {
+  position: relative;
+  background:
+    radial-gradient(circle at 88% 18%, rgba(201, 42, 42, 0.11), transparent 58%),
+    linear-gradient(135deg, #f3ebd3 0%, #ded0ae 100%);
+  color: var(--c-ink);
+  border: 1px solid #b5a482;
+  border-left: 4px solid var(--c-crimson-deep);
+  border-radius: 4px;
+  padding: 7px 10px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  animation: cardDeal 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cardDeal {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.visitor-watermark {
+  position: absolute;
+  right: 6px;
+  bottom: -8px;
+  font-size: 3.4rem;
+  font-weight: 800;
+  color: rgba(139, 0, 0, 0.07);
+  pointer-events: none;
+  line-height: 1;
+}
+
+.visitor-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  position: relative;
+  z-index: 1;
+}
+
+.visitor-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.visitor-req-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.visitor-req-badge {
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 3px;
+  color: #fff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+}
+
+.stat-bg-talk { background: var(--c-talk); }
+.stat-bg-dance { background: var(--c-dance); }
+.stat-bg-party { background: var(--c-party); }
+
+.visitor-name {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--c-ink);
+}
+
+.visitor-stakes {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  border-top: 1px dashed rgba(34, 30, 29, 0.22);
+  padding-top: 4px;
+}
+
+.stake-reward { color: #1e5a8a; }
+.stake-penalty { color: #9c1414; }
+
+/* 誘魅配置スロット（各客室の下段：配置した誘魅の画像も大きく表示） */
+.assignment-slot {
+  position: relative;
+  min-height: clamp(80px, 10.5vh, 98px);
+  border: 2px dashed rgba(212, 175, 55, 0.35);
+  border-radius: 5px;
+  background: rgba(8, 8, 12, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+  transition: all 0.25s ease;
+}
+
+.assignment-slot.filled {
+  border-style: solid;
+  border-color: var(--c-amber);
+  background: linear-gradient(135deg, rgba(36, 24, 24, 0.94), rgba(14, 14, 20, 0.98));
+}
+
+.slot-empty-prompt {
+  text-align: center;
+  color: #968d7b;
+  font-size: 0.78rem;
+  pointer-events: none;
+}
+
+/* 配置済み誘魅表示（左側：大型ポートレート / 右側：名前＋判定プレビュー） */
+.assigned-cast-view {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: ripplePlace 0.35s ease;
+}
+
+@keyframes ripplePlace {
+  0% {
+    transform: scale(0.94);
+    box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.7);
+  }
+  70% {
+    transform: scale(1.01);
+    box-shadow: 0 0 0 10px rgba(212, 175, 55, 0);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.assigned-portrait {
+  width: clamp(68px, 8vh, 82px);
+  height: clamp(74px, 9vh, 90px);
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.6rem;
+  color: var(--c-washi);
+  border: 1.5px solid var(--c-amber);
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+.assigned-portrait img.card-real-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  padding: 4px 4px 0;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.assigned-portrait.has-loaded-img .assigned-portrait-kanji {
+  display: none;
+}
+
+.assigned-cast-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.assigned-cast-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.assigned-cast-name {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--c-washi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-unassign {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4cbb8;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 3px;
+  padding: 2px 8px;
+  font-family: var(--font-serif);
+  font-size: 0.7rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-unassign:hover {
+  background: rgba(201, 42, 42, 0.45);
+  color: #fff;
+}
+
+/* 見込み判定プレビューバー */
+.calc-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 0.74rem;
+  border: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.calc-breakdown {
+  color: #dcd3be;
+  line-height: 1.35;
+}
+
+.calc-passive-hint {
+  font-size: 0.68rem;
+  color: #d4af37;
+  margin-top: 2px;
+}
+
+.calc-bonus-highlight {
+  color: var(--c-amber);
+  font-weight: 700;
+}
+
+.calc-verdict {
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.calc-verdict.ok {
+  background: rgba(58, 125, 68, 0.35);
+  color: #a3f7a7;
+  border: 1px solid #5b8c5a;
+}
+
+.calc-verdict.ng {
+  background: rgba(168, 24, 24, 0.4);
+  color: #ff9e9e;
+  border: 1px solid var(--c-crimson);
+}
+
+/* 解決フェーズの朱印スタンプ演出 */
+.resolution-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 8, 12, 0.88);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  text-align: center;
+  gap: 8px;
+  animation: fadeIn 0.25s ease;
+}
+
+.stamp-seal {
+  font-size: 1.06rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 6px 14px;
+  border-radius: 4px;
+  border: 2px solid;
+  transform: rotate(-3deg);
+  animation: stampSlam 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+.stamp-seal small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+  opacity: 0.92;
+}
+
+.stamp-seal.success {
+  color: var(--c-amber-light);
+  border-color: var(--c-amber);
+  background: rgba(212, 175, 55, 0.22);
+  box-shadow: 0 0 18px rgba(212, 175, 55, 0.55);
+}
+
+.stamp-seal.failure {
+  color: #ff7b7b;
+  border-color: var(--c-crimson);
+  background: rgba(139, 0, 0, 0.35);
+  box-shadow: 0 0 18px rgba(201, 42, 42, 0.65);
+}
+
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(-12deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-4deg);
+  }
+}
+
+.resolution-flavor {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--c-washi);
+}
+
+.resolution-delta {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--c-amber);
+}
+
+/* ==========================================================================
+   下部：手札（誘魅待機枠・大型ポートレートカード）エリア
+   ========================================================================== */
+.hand-section {
+  background: linear-gradient(180deg, rgba(20, 16, 22, 0.96), rgba(10, 10, 14, 0.99));
+  border: var(--border-gold);
+  border-radius: 6px;
+  padding: 8px 14px 12px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hand-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hand-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hand-title-group h3 {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--c-amber);
+  letter-spacing: 0.08em;
+}
+
+.deck-status-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--c-amber-light);
+  background: rgba(212, 175, 55, 0.15);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 3px;
+  padding: 2px 8px;
+}
+
+.selection-hint {
+  font-size: 0.74rem;
+  color: #cfc6b2;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn-bell {
+  background: linear-gradient(135deg, #b88a28 0%, #6e4f10 100%);
+  color: var(--c-washi);
+  border: 1px solid var(--c-amber-light);
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-family: var(--font-serif);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(212, 175, 55, 0.3);
+  transition: transform 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
+}
+
+.btn-bell:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.14);
+}
+
+.btn-bell:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #b81d24 0%, #6e0b10 100%);
+  color: var(--c-washi);
+  border: 1px solid var(--c-amber);
+  border-radius: 4px;
+  padding: 6px 16px;
+  font-family: var(--font-serif);
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(184, 29, 36, 0.5);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(212, 175, 55, 0.55);
+  filter: brightness(1.12);
+}
+
+.btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  background: rgba(212, 175, 55, 0.08);
+  color: var(--c-amber-light);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-family: var(--font-serif);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(212, 175, 55, 0.25);
+  color: #fff;
+}
+
+.btn-secondary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 誘魅カード5枚グリッド（ブラウザ幅に合わせて伸縮し、最小幅以下には潰れない） */
+.cast-hand {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(8px, 1vw, 12px);
+}
+
+/* 大型キャラクター立ち絵仕立ての誘魅カード */
+.cast-card {
+  position: relative;
+  background:
+    linear-gradient(165deg, rgba(34, 24, 28, 0.96) 0%, rgba(15, 13, 19, 0.99) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-top: 3px solid var(--c-amber);
+  border-radius: 7px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  cursor: grab;
+  touch-action: pan-y;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+  overflow: hidden;
+  animation: cardDeal 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cast-card:hover:not(.disabled-card) {
+  transform: translateY(-6px);
+  border-color: var(--c-amber-light);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.82), 0 0 16px rgba(212, 175, 55, 0.35);
+}
+
+.cast-card:hover:not(.disabled-card) .cast-portrait img.card-real-img {
+  transform: scale(1.04);
+}
+
+.cast-card.selected {
+  transform: translateY(-8px);
+  border-color: var(--c-crimson);
+  box-shadow: 0 0 22px rgba(201, 42, 42, 0.85);
+}
+
+.cast-card.assigned-card {
+  opacity: 0.42;
+  filter: grayscale(0.35);
+}
+
+.cast-card.cooldown-card {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-color: #555;
+}
+
+/* 「女将・常世」専用の特別SSR・八つ槌車金枠デザイン */
+.cast-card.ssr-card {
+  background:
+    radial-gradient(circle at 85% 15%, rgba(212, 175, 55, 0.25), transparent 55%),
+    linear-gradient(160deg, rgba(56, 38, 16, 0.98) 0%, rgba(22, 16, 22, 0.99) 60%, rgba(44, 28, 12, 0.98) 100%);
+  border: 2px solid #d4af37;
+  border-top: 4px solid #f3e5ab;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.8), 0 0 18px rgba(212, 175, 55, 0.4), inset 0 0 15px rgba(212, 175, 55, 0.14);
+}
+
+.cast-card.ssr-card:hover:not(.disabled-card) {
+  transform: translateY(-7px);
+  border-color: #fff3b8;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85), 0 0 26px rgba(212, 175, 55, 0.68);
+}
+
+.cast-card.ssr-card .cast-name {
+  color: var(--c-amber-light);
+  text-shadow: 0 0 10px rgba(212, 175, 55, 0.58);
+}
+
+.cast-card.ssr-card .cast-trait-box {
+  background: rgba(20, 14, 10, 0.85);
+  border-left: 3px solid var(--c-amber);
+}
+
+.ssr-kamon-bg {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 54px;
+  height: 54px;
+  color: rgba(243, 229, 171, 0.28);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ssr-cost-pill {
+  display: inline-block;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #1f1408;
+  background: linear-gradient(135deg, #f3e5ab, #d4af37);
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin-left: 6px;
+  vertical-align: middle;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.cast-card.cost-locked-card {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cast-watermark {
+  position: absolute;
+  right: 8px;
+  bottom: -6px;
+  font-size: 3.6rem;
+  font-weight: 800;
+  color: rgba(244, 238, 215, 0.04);
+  pointer-events: none;
+  line-height: 1;
+  z-index: 1;
+}
+
+/* 誘魅カードの大型ポートレート枠（カード上部全面・ブラウザ高さに合わせて伸縮＆下限固定） */
+.cast-portrait {
+  width: 100%;
+  height: clamp(148px, 21vh, 215px);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.45);
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, #3a2229, #0d0c12);
+}
+
+.cast-portrait img.card-real-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  padding: 6px 8px 0;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  transition: transform 0.35s ease;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.75));
+}
+
+.cast-portrait.has-loaded-img .cast-portrait-kanji,
+.cast-portrait.has-loaded-img .cast-portrait-fallback-name {
+  display: none;
+}
+
+.cast-portrait-fallback-name {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 28px;
+  z-index: 1;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(244, 238, 215, 0.95);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+
+.cast-portrait-kanji {
+  font-size: 4.2rem;
+  font-weight: 800;
+  color: rgba(244, 238, 215, 0.85);
+  text-shadow: 0 0 18px rgba(212, 175, 55, 0.65);
+  z-index: 1;
+}
+
+.cast-portrait-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 20px 10px 5px;
+  background: linear-gradient(180deg, transparent 0%, rgba(10, 8, 12, 0.88) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.cast-role-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--c-amber-light);
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+/* カード下部の情報エリア（名前＋3ステータス＋能力説明全文） */
+.cast-card-body {
+  padding: clamp(6px, 0.8vh, 9px) clamp(7px, 0.75vw, 10px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.6vh, 6px);
+  position: relative;
+  z-index: 2;
+}
+
+.cast-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.cast-name {
+  font-size: clamp(0.92rem, 1vw, 1.08rem);
+  font-weight: 800;
+  color: var(--c-washi);
+  white-space: nowrap;
+}
+
+.cast-trait-box {
+  background: rgba(8, 8, 12, 0.78);
+  border-left: 3px solid var(--c-amber);
+  padding: clamp(4px, 0.6vh, 6px) 7px;
+  border-radius: 3px;
+  font-size: clamp(0.68rem, 0.72vw, 0.74rem);
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.cast-trait-title {
+  display: block;
+  font-size: clamp(0.68rem, 0.72vw, 0.73rem);
+  font-weight: 800;
+  color: var(--c-amber);
+  margin-bottom: 1px;
+}
+
+.cast-trait {
+  color: #ece4d0;
+  font-size: clamp(0.68rem, 0.72vw, 0.73rem);
+  line-height: 1.38;
+}
+
+/* 誘魅の3属性パラメータ表示（名前横のコンパクトバッジ） */
+.cast-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.cast-stat-pill {
+  background: rgba(8, 8, 12, 0.82);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 4px;
+  padding: 2px clamp(3px, 0.35vw, 5px);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: clamp(0.64rem, 0.68vw, 0.7rem);
+  white-space: nowrap;
+}
+
+.cast-stat-pill.specialty {
+  border-color: var(--c-amber);
+  background: rgba(212, 175, 55, 0.2);
+}
+
+.stat-label {
+  color: #c7beab;
+  font-size: clamp(0.58rem, 0.62vw, 0.66rem);
+}
+
+.stat-val {
+  font-weight: 800;
+  font-size: clamp(0.76rem, 0.82vw, 0.88rem);
+  color: var(--c-washi);
+}
+
+/* 状態バッジ（配置中・休息中・雅不足ロック） */
+.cast-status-ribbon {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 3px;
+  z-index: 4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+.ribbon-assigned {
+  background: var(--c-amber);
+  color: var(--c-ink);
+}
+
+.ribbon-cooldown {
+  background: #4a3f55;
+  color: #e4d7f5;
+  border: 1px solid #9b59b6;
+}
+
+.ribbon-cost-locked {
+  background: rgba(160, 20, 20, 0.92);
+  color: #fff;
+  border: 1px solid #ff9e9e;
+}
+
+/* ==========================================================================
+   モーダルウィンドウ（夜明け・結果・手引書）
+   ========================================================================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(5, 5, 8, 0.86);
+  backdrop-filter: blur(5px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  padding: 20px;
+  overflow-y: auto;
+  animation: fadeIn 0.3s ease;
+}
+
+.tutorial-card {
+  text-align: left;
+  overflow-y: auto;
+}
+
+.tutorial-step-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--c-amber);
+  letter-spacing: 0.14em;
+  margin-bottom: 4px;
+}
+
+.tutorial-body {
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: #f4eed7;
+  min-height: 6.6em;
+}
+
+.tutorial-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+
+.tutorial-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(212, 175, 55, 0.28);
+}
+
+.tutorial-dot.active {
+  background: var(--c-amber);
+}
+
+.tutorial-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.btn-tutorial-detail {
+  margin-top: 10px;
+}
+
+.modal-backdrop.hidden {
+  display: none;
+}
+
+.modal-card {
+  position: relative;
+  max-width: 560px;
+  width: 100%;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.16), transparent 70%),
+    linear-gradient(180deg, #1b161f 0%, #0d0c12 100%);
+  border: 2px solid var(--c-amber);
+  border-radius: 8px;
+  padding: 28px 32px;
+  text-align: center;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+  max-height: 92vh;
+}
+
+.modal-card.tutorial-card {
+  overflow-y: auto;
+  text-align: left;
+}
+
+.help-modal-card {
+  max-width: 680px;
+  text-align: left;
+  overflow-y: auto;
+}
+
+.modal-watermark {
+  position: absolute;
+  right: 16px;
+  bottom: 0;
+  font-size: 7.5rem;
+  font-weight: 800;
+  color: rgba(212, 175, 55, 0.04);
+  pointer-events: none;
+  line-height: 1;
+}
+
+.modal-subtitle {
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
+  color: var(--c-amber);
+  letter-spacing: 0.22em;
+  margin-bottom: 4px;
+  text-align: center;
+}
+
+.modal-title {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--c-washi);
+  letter-spacing: 0.12em;
+  margin-bottom: 14px;
+  text-align: center;
+}
+
+.modal-body {
+  font-size: 0.92rem;
+  line-height: 1.75;
+  color: #e6decb;
+  margin-bottom: 18px;
+}
+
+.help-content ul {
+  margin-top: 10px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.help-content strong {
+  color: var(--c-amber-light);
+}
+
+.modal-stats-summary {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin-bottom: 22px;
+  padding: 10px 16px;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 6px;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   カットイン：神楽成就（鎮魂・黄泉平坂送り還し）ミニ会話ウィンドウ
+   ========================================================================== */
+.cutin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(5, 5, 8, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  cursor: pointer;
+  animation: fadeIn 0.22s ease;
+}
+
+.cutin-overlay.hidden {
+  display: none;
+}
+
+.cutin-banner {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.14), transparent 70%),
+    linear-gradient(90deg, rgba(12, 11, 16, 0.98) 0%, rgba(32, 20, 24, 0.98) 50%, rgba(12, 11, 16, 0.98) 100%);
+  border-top: 2px solid var(--c-amber);
+  border-bottom: 2px solid var(--c-amber);
+  border-left: 4px solid var(--c-crimson);
+  border-right: 4px solid var(--c-crimson);
+  border-radius: 6px;
+  padding: 18px 24px 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.92), 0 0 28px rgba(212, 175, 55, 0.28);
+  overflow: hidden;
+  animation: cutinSlideIn 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes cutinSlideIn {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.75) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1) translateY(0);
+  }
+}
+
+.cutin-bg-kanji {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 11rem;
+  font-weight: 800;
+  color: rgba(212, 175, 55, 0.045);
+  pointer-events: none;
+  line-height: 1;
+}
+
+.cutin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.32);
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+  position: relative;
+  z-index: 1;
+  flex-wrap: wrap;
+}
+
+.cutin-room-tag {
+  background: rgba(212, 175, 55, 0.16);
+  border: 1px solid var(--c-amber);
+  color: var(--c-washi);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 3px 12px;
+  border-radius: 3px;
+  letter-spacing: 0.1em;
+}
+
+.cutin-title-seal {
+  background: linear-gradient(135deg, #b81d24, #6e0b10);
+  color: var(--c-washi);
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  padding: 4px 18px;
+  border: 1px solid var(--c-amber);
+  border-radius: 3px;
+  box-shadow: 0 0 14px var(--c-crimson-glow);
+}
+
+.cutin-reward-badge {
+  color: var(--c-amber-light);
+  font-size: 0.86rem;
+  font-weight: 800;
+  background: rgba(212, 175, 55, 0.15);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  padding: 3px 12px;
+  border-radius: 3px;
+}
+
+.cutin-stage {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 22px;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+.cutin-actor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.cutin-actor-cast {
+  animation: actorEnterLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes actorEnterLeft {
+  0% { opacity: 0; transform: translateX(-28px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+.cutin-portrait-frame {
+  width: 190px;
+  height: 240px;
+  border-radius: 7px;
+  border: 2px solid var(--c-amber);
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8), 0 0 16px rgba(212, 175, 55, 0.32);
+  background: radial-gradient(circle at 50% 30%, #3a2229, #0d0c12);
+}
+
+.cutin-portrait-frame img.card-real-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  padding: 6px 6px 0;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.cutin-portrait-frame.has-loaded-img .cutin-portrait-kanji {
+  display: none;
+}
+
+.cutin-portrait-kanji {
+  font-size: 4.5rem;
+  font-weight: 800;
+  color: var(--c-washi);
+  text-shadow: 0 0 14px rgba(212, 175, 55, 0.75);
+  z-index: 1;
+  line-height: 1;
+}
+
+.cutin-portrait-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 8px 6px;
+  background: linear-gradient(180deg, transparent, rgba(10, 8, 12, 0.92));
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--c-amber-light);
+  text-align: center;
+  z-index: 3;
+}
+
+.cutin-dialogue-box {
+  background:
+    linear-gradient(135deg, rgba(244, 238, 215, 0.97) 0%, rgba(223, 211, 179, 0.97) 100%);
+  color: var(--c-ink);
+  border: 1px solid #b5a482;
+  border-radius: 6px;
+  padding: 12px 16px;
+  box-shadow: inset 0 0 18px rgba(139, 90, 43, 0.12), 0 4px 16px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cutin-speech {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(34, 30, 29, 0.22);
+}
+
+.cutin-speaker {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.cutin-speech-cast .cutin-speaker {
+  color: #8b0000;
+}
+
+.cutin-speech-visitor .cutin-speaker {
+  color: #1f4e5f;
+}
+
+.cutin-line {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--c-ink);
+}
+
+.cutin-narration {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--c-ink-muted);
+  font-style: italic;
+}
+
+.cutin-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+  position: relative;
+  z-index: 1;
+}
+
+.btn-cutin-next {
+  background: linear-gradient(135deg, #b81d24 0%, #6e0b10 100%);
+  color: var(--c-washi);
+  border: 1px solid var(--c-amber);
+  border-radius: 4px;
+  padding: 5px 16px;
+  font-family: var(--font-serif);
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(184, 29, 36, 0.5);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.btn-cutin-next:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+}
+
+.btn-cutin-next small {
+  font-weight: 400;
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+/* ==========================================================================
+   タイトル画面＆ゲーム開始前の遊び方説明画面
+   ========================================================================== */
+.screen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(212, 175, 55, 0.12), rgba(8, 8, 12, 0.94) 70%),
+    rgba(8, 8, 12, 0.92);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  padding: 20px;
+  overflow-y: auto;
+  animation: fadeIn 0.35s ease;
+}
+
+.screen-overlay.hidden {
+  display: none;
+}
+
+.title-screen-card {
+  position: relative;
+  max-width: 760px;
+  width: 100%;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(139, 0, 0, 0.25), transparent 62%),
+    linear-gradient(180deg, rgba(24, 18, 22, 0.98) 0%, rgba(10, 10, 14, 0.99) 100%);
+  border: 2px solid var(--c-amber);
+  border-top: 4px solid var(--c-crimson);
+  border-bottom: 4px solid var(--c-crimson);
+  border-radius: 8px;
+  padding: 38px 40px 34px;
+  text-align: center;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.92), 0 0 32px rgba(212, 175, 55, 0.22);
+  overflow: hidden;
+}
+
+.title-screen-watermark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 11rem;
+  font-weight: 800;
+  color: rgba(212, 175, 55, 0.035);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.title-vertical-deco {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  writing-mode: vertical-rl;
+  font-size: 0.8rem;
+  letter-spacing: 0.25em;
+  color: rgba(212, 175, 55, 0.55);
+  pointer-events: none;
+}
+
+.title-emblem-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  position: relative;
+  z-index: 1;
+}
+
+.title-kamon-crest {
+  width: 64px;
+  height: 64px;
+  color: var(--c-amber);
+  filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.55));
+  animation: slowSpin 48s linear infinite;
+}
+
+@keyframes slowSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.title-kicker {
+  font-size: 0.84rem;
+  color: var(--c-amber);
+  letter-spacing: 0.22em;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.4);
+  padding-bottom: 4px;
+}
+
+.title-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.title-large-seal {
+  writing-mode: vertical-rl;
+  background: linear-gradient(180deg, #b81d24, #6e0b10);
+  color: var(--c-washi);
+  font-weight: 800;
+  font-size: 1.35rem;
+  letter-spacing: 0.18em;
+  padding: 10px 8px;
+  border: 2px solid var(--c-amber);
+  border-radius: 4px;
+  box-shadow: 0 0 18px var(--c-crimson-glow);
+}
+
+.title-main-logo {
+  font-size: 2.7rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--c-washi);
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.9), 0 0 18px rgba(212, 175, 55, 0.35);
+  text-align: left;
+  line-height: 1.2;
+}
+
+.title-reading {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--c-amber);
+  letter-spacing: 0.22em;
+  margin-top: 6px;
+}
+
+.title-catchphrase {
+  font-size: 0.92rem;
+  line-height: 1.85;
+  color: #e4dcc8;
+  margin-bottom: 28px;
+  position: relative;
+  z-index: 1;
+}
+
+.title-catchphrase strong {
+  color: var(--c-amber-light);
+}
+
+.title-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+}
+
+.btn-title-large {
+  font-size: 1.05rem;
+  padding: 12px 28px;
+  letter-spacing: 0.12em;
+}
+
+.btn-title-sub {
+  font-size: 0.92rem;
+  padding: 11px 20px;
+}
+
+/* ゲーム開始前の遊び方説明カード */
+.intro-screen-card {
+  position: relative;
+  max-width: 840px;
+  width: 100%;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.15), transparent 70%),
+    linear-gradient(180deg, #1b161f 0%, #0d0c12 100%);
+  border: 2px solid var(--c-amber);
+  border-radius: 8px;
+  padding: 28px 32px;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.92);
+  overflow: hidden;
+}
+
+.intro-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin: 16px 0 24px;
+  position: relative;
+  z-index: 1;
+}
+
+.intro-step-box {
+  background: rgba(10, 10, 14, 0.72);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-left: 3px solid var(--c-crimson);
+  border-radius: 6px;
+  padding: 12px 14px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.intro-step-num {
+  display: inline-block;
+  align-self: flex-start;
+  background: var(--c-crimson);
+  color: var(--c-washi);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 1px 8px;
+  border-radius: 3px;
+  letter-spacing: 0.1em;
+}
+
+.intro-step-box h3 {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--c-amber);
+}
+
+.intro-step-box p {
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: #e4dcc8;
+}
+
+.intro-step-box strong {
+  color: var(--c-amber-light);
+}
+
+.intro-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ==========================================================================
+   豪華リザルト画面（帳場日報：エンディング3分岐）
+   ========================================================================== */
+.ending-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(6, 5, 10, 0.88);
+  backdrop-filter: blur(7px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+  animation: fadeIn 0.45s ease;
+}
+
+.ending-backdrop.hidden {
+  display: none;
+}
+
+/* エンディング到達演出エフェクトレイヤー */
+.ending-fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+/* トゥルーエンド：華やかな後光と金色の紙吹雪 */
+.fx-true-aura {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 223, 108, 0.28) 0%, rgba(212, 175, 55, 0.12) 38%, transparent 70%);
+  animation: auraPulse 4s ease-in-out infinite alternate;
+}
+
+@keyframes auraPulse {
+  0% { transform: scale(0.96); opacity: 0.75; }
+  100% { transform: scale(1.06); opacity: 1; }
+}
+
+.fx-gold-confetti {
+  position: absolute;
+  top: -24px;
+  width: 11px;
+  height: 18px;
+  background: linear-gradient(135deg, #fff6c2 0%, #d4af37 55%, #9b7010 100%);
+  border: 1px solid rgba(255, 248, 210, 0.85);
+  box-shadow: 0 0 10px rgba(255, 215, 70, 0.85);
+  opacity: 0.92;
+  animation: confettiFall linear infinite;
+}
+
+.fx-gold-confetti.crimson-leaf {
+  background: linear-gradient(135deg, #ff8fa3 0%, #c9182a 65%, #6b0510 100%);
+  border-color: rgba(255, 180, 190, 0.75);
+  box-shadow: 0 0 10px rgba(201, 24, 42, 0.8);
+  border-radius: 50% 0 50% 0;
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translate3d(0, -30px, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.95;
+  }
+  88% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(var(--drift-x, 60px), 106vh, 0) rotateX(360deg) rotateY(540deg) rotateZ(240deg);
+    opacity: 0;
+  }
+}
+
+/* ノーマルエンド：静かに揺らめく狐火 */
+.fx-normal-aura {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(92, 168, 214, 0.16) 0%, rgba(212, 175, 55, 0.08) 45%, transparent 75%);
+}
+
+.fx-kitsunebi {
+  position: absolute;
+  bottom: -40px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, #e0f7ff 0%, #58b4e8 45%, rgba(43, 108, 163, 0) 75%);
+  box-shadow: 0 0 22px rgba(110, 205, 255, 0.85), 0 0 42px rgba(212, 175, 55, 0.45);
+  animation: kitsunebiFloat ease-in-out infinite;
+}
+
+.fx-kitsunebi.amber-flame {
+  background: radial-gradient(circle at 40% 40%, #fff4cc 0%, #e3b03c 45%, rgba(168, 100, 16, 0) 75%);
+  box-shadow: 0 0 22px rgba(243, 200, 90, 0.85);
+}
+
+@keyframes kitsunebiFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.82;
+  }
+  50% {
+    transform: translate3d(var(--sway-x, 24px), -48vh, 0) scale(1.1);
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(calc(var(--sway-x, 24px) * -0.7), -98vh, 0) scale(0.7);
+    opacity: 0;
+  }
+}
+
+/* バッドエンド：画面が暗く沈み、行灯の火がふっと消える演出 */
+.fx-bad-darkness {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(20, 12, 16, 0.55) 0%, rgba(2, 2, 5, 0.96) 75%);
+  animation: badDarken 2.4s ease forwards;
+}
+
+@keyframes badDarken {
+  0% { opacity: 0.3; }
+  45% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+.fx-andon-lantern {
+  position: absolute;
+  top: 7%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+}
+
+.fx-andon-flame {
+  width: 24px;
+  height: 36px;
+  border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+  background: radial-gradient(circle at 50% 65%, #fff5cc 0%, #ff9d2e 55%, rgba(201, 42, 42, 0) 100%);
+  box-shadow: 0 0 28px rgba(255, 160, 50, 0.9);
+  animation: lanternExtinguish 2.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.fx-andon-smoke {
+  width: 8px;
+  height: 50px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(210, 210, 220, 0.55), transparent);
+  filter: blur(4px);
+  opacity: 0;
+  animation: smokeRise 2.8s ease 1.5s forwards;
+}
+
+@keyframes lanternExtinguish {
+  0% { transform: scale(1) rotate(-2deg); opacity: 1; }
+  25% { transform: scale(1.15, 0.88) rotate(3deg); opacity: 0.9; }
+  45% { transform: scale(0.7, 1.2) rotate(-4deg); opacity: 0.45; }
+  60% { transform: scale(1.08) rotate(1deg); opacity: 0.85; }
+  80% { transform: scale(0.35, 1.35); opacity: 0.25; }
+  100% { transform: scale(0); opacity: 0; }
+}
+
+@keyframes smokeRise {
+  0% { transform: translateY(12px) scaleX(0.7); opacity: 0; }
+  35% { opacity: 0.65; }
+  100% { transform: translateY(-48px) scaleX(2.4); opacity: 0; }
+}
+
+/* 和紙の巻物カード本体 */
+.ending-scroll-card {
+  position: relative;
+  z-index: 2;
+  max-width: 920px;
+  width: 100%;
+  margin: auto;
+  animation: scrollUnroll 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes scrollUnroll {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.82) translateY(18px);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1) translateY(0);
+  }
+}
+
+/* 巻物の上下軸棒（黒檀＆金金具仕立て） */
+.scroll-roller {
+  height: 18px;
+  width: calc(100% + 24px);
+  margin-left: -12px;
+  background:
+    linear-gradient(90deg,
+      #d4af37 0%, #fff1b8 3%, #9e7614 6%,
+      #261714 6.5%, #3d251e 50%, #261714 93.5%,
+      #9e7614 94%, #fff1b8 97%, #d4af37 100%
+    );
+  border: 1px solid #d4af37;
+  border-radius: 9px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85);
+  position: relative;
+  z-index: 3;
+}
+
+.ending-scroll-inner {
+  position: relative;
+  background:
+    radial-gradient(circle at 12% 15%, rgba(212, 175, 55, 0.18), transparent 45%),
+    radial-gradient(circle at 88% 85%, rgba(201, 42, 42, 0.12), transparent 50%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(139, 105, 50, 0.03) 0px,
+      rgba(139, 105, 50, 0.03) 2px,
+      transparent 2px,
+      transparent 9px
+    ),
+    linear-gradient(180deg, #f7f0dc 0%, #ede1c2 52%, #e3d3ae 100%);
+  color: var(--c-ink);
+  border-left: 8px solid #59141b;
+  border-right: 8px solid #59141b;
+  box-shadow:
+    inset 0 0 0 2px #d4af37,
+    inset 0 0 38px rgba(95, 65, 25, 0.25),
+    0 24px 64px rgba(0, 0, 0, 0.92);
+  padding: 22px 30px 24px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* エンディングランク別の巻物アクセント */
+.ending-scroll-card.ending-rank-true .ending-scroll-inner {
+  border-left-color: #8b141e;
+  border-right-color: #8b141e;
+  box-shadow:
+    inset 0 0 0 3px #d4af37,
+    inset 0 0 42px rgba(212, 175, 55, 0.32),
+    0 24px 64px rgba(0, 0, 0, 0.92),
+    0 0 36px rgba(212, 175, 55, 0.42);
+}
+
+.ending-scroll-card.ending-rank-normal .ending-scroll-inner {
+  border-left-color: #294c60;
+  border-right-color: #294c60;
+  box-shadow:
+    inset 0 0 0 2px #8a733e,
+    inset 0 0 36px rgba(43, 84, 104, 0.2),
+    0 24px 64px rgba(0, 0, 0, 0.92);
+}
+
+.ending-scroll-card.ending-rank-bad .ending-scroll-inner {
+  background:
+    radial-gradient(circle at 50% 10%, rgba(110, 20, 28, 0.16), transparent 60%),
+    linear-gradient(180deg, #d8cfc0 0%, #c4b8a4 60%, #b3a590 100%);
+  border-left-color: #2d181c;
+  border-right-color: #2d181c;
+  box-shadow:
+    inset 0 0 0 2px #6b5344,
+    inset 0 0 54px rgba(15, 10, 14, 0.48),
+    0 24px 64px rgba(0, 0, 0, 0.96);
+}
+
+.ending-watermark {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13rem;
+  font-weight: 800;
+  color: rgba(139, 0, 0, 0.055);
+  pointer-events: none;
+  user-select: none;
+  line-height: 1;
+}
+
+/* 上部：帳場日報ヘッダー＆タイトル */
+.ending-header {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  border-bottom: 2px solid rgba(110, 75, 30, 0.35);
+  padding-bottom: 12px;
+}
+
+.ending-header-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.ending-ledger-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #4f3822;
+  letter-spacing: 0.14em;
+}
+
+.ending-kamon-inline {
+  width: 18px;
+  height: 18px;
+  color: #8b1e24;
+}
+
+.ending-rank-badge {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 3px 12px;
+  border-radius: 3px;
+  letter-spacing: 0.1em;
+  background: #241917;
+  color: var(--c-amber-light);
+  border: 1px solid var(--c-amber);
+}
+
+.ending-rank-true .ending-rank-badge {
+  background: linear-gradient(135deg, #8b0000, #4d0409);
+  color: #fff3b8;
+  border-color: #d4af37;
+  box-shadow: 0 2px 10px rgba(139, 0, 0, 0.35);
+}
+
+.ending-rank-normal .ending-rank-badge {
+  background: linear-gradient(135deg, #234759, #142834);
+  color: #e4f4fc;
+  border-color: #7ab8d6;
+}
+
+.ending-rank-bad .ending-rank-badge {
+  background: #261e21;
+  color: #d9a7a7;
+  border-color: #7a4248;
+}
+
+.ending-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+  flex-wrap: wrap;
+}
+
+.ending-seal-stamp {
+  display: inline-block;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #fff;
+  background: #b01c20;
+  border: 2px solid #750b0e;
+  border-radius: 4px;
+  padding: 3px 10px;
+  letter-spacing: 0.15em;
+  transform: rotate(-4deg);
+  box-shadow: 0 2px 6px rgba(139, 0, 0, 0.35);
+}
+
+.ending-rank-bad .ending-seal-stamp {
+  background: #422629;
+  border-color: #261214;
+  color: #e0c5c7;
+}
+
+.ending-title {
+  font-family: "Shippori Mincho", "Noto Serif JP", "Yu Mincho", serif;
+  font-size: 2.05rem;
+  font-weight: 800;
+  color: #1c1311;
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.65), 0 3px 10px rgba(90, 50, 20, 0.22);
+  line-height: 1.25;
+}
+
+.ending-rank-true .ending-title {
+  color: #6b0910;
+  text-shadow: 0 1px 0 #fff7d6, 0 3px 12px rgba(212, 175, 55, 0.45);
+}
+
+.ending-description {
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.72;
+  color: #2f241f;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* 中段：豪華な木札（きふだ）風・最終スコア3種サマリー */
+.ending-score-board {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.wooden-plaque {
+  position: relative;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 220, 160, 0.03) 0px,
+      rgba(255, 220, 160, 0.03) 3px,
+      transparent 3px,
+      transparent 11px
+    ),
+    linear-gradient(180deg, #3b2416 0%, #24150c 100%);
+  color: var(--c-washi);
+  border: 2px solid #b88e2f;
+  border-radius: 6px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow:
+    inset 0 0 12px rgba(0, 0, 0, 0.65),
+    0 5px 14px rgba(30, 18, 10, 0.45);
+}
+
+.plaque-nail {
+  position: absolute;
+  top: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff3b8, #b88e2f 75%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.plaque-nail-tl { left: 7px; }
+.plaque-nail-tr { right: 7px; }
+
+.plaque-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #dfd0b0;
+  letter-spacing: 0.12em;
+}
+
+.plaque-value {
+  font-size: 1.32rem;
+  font-weight: 800;
+  color: #ffe89e;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+.plaque-sub-icons {
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
+  color: var(--c-amber);
+}
+
+.plaque-spirit .plaque-sub-icons {
+  color: #ff7b8b;
+}
+
+.plaque-sub-text {
+  font-size: 0.72rem;
+  color: #c8bca2;
+}
+
+/* 下段：今宵の殊勲（MVPキャスト表示枠＆ネギライ台詞吹き出し） */
+.ending-mvp-section {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 205px 1fr;
+  gap: 18px;
+  align-items: stretch;
+  background:
+    linear-gradient(135deg, rgba(32, 22, 20, 0.96) 0%, rgba(18, 15, 22, 0.98) 100%);
+  border: 2px solid #b88e2f;
+  border-radius: 8px;
+  padding: 14px 18px;
+  color: var(--c-washi);
+  box-shadow: 0 8px 24px rgba(25, 16, 10, 0.45);
+}
+
+.ending-mvp-card {
+  position: relative;
+  border-radius: 6px;
+  border: 2px solid var(--c-amber);
+  overflow: hidden;
+  min-height: 215px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 42%, #4a252d, #0d0c12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75), 0 0 16px rgba(212, 175, 55, 0.28);
+}
+
+.ending-mvp-card img.card-real-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  padding: 6px 6px 0;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.8));
+}
+
+.ending-mvp-card.has-loaded-img .ending-mvp-kanji {
+  display: none;
+}
+
+.ending-mvp-kanji {
+  font-size: 4.6rem;
+  font-weight: 800;
+  color: rgba(244, 238, 215, 0.9);
+  text-shadow: 0 0 18px rgba(212, 175, 55, 0.75);
+  z-index: 1;
+}
+
+.ending-mvp-card-tag {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 3;
+  background: linear-gradient(135deg, #f3e5ab, #c99b26);
+  color: #1f1408;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 3px;
+  letter-spacing: 0.08em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.ending-mvp-card-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 18px 8px 6px;
+  background: linear-gradient(180deg, transparent, rgba(10, 8, 12, 0.94));
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--c-amber-light);
+}
+
+.ending-mvp-details {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ending-mvp-heading-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-bottom: 1px dashed rgba(212, 175, 55, 0.35);
+  padding-bottom: 8px;
+}
+
+.ending-mvp-crown {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--c-amber);
+  letter-spacing: 0.14em;
+}
+
+.ending-mvp-title {
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: var(--c-washi);
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+}
+
+/* MVPキャストからの一言ネギライ台詞（和紙の吹き出し） */
+.ending-speech-bubble {
+  position: relative;
+  background: linear-gradient(135deg, #f7f0dc 0%, #e5d8b8 100%);
+  color: var(--c-ink);
+  border: 2px solid #c5a044;
+  border-radius: 8px;
+  padding: 12px 16px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.ending-speech-bubble::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 10px 12px 10px 0;
+  border-style: solid;
+  border-color: transparent #c5a044 transparent transparent;
+}
+
+.ending-speech-bubble::after {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 8px 10px 8px 0;
+  border-style: solid;
+  border-color: transparent #f3ead2 transparent transparent;
+}
+
+.ending-speech-speaker {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #8b141e;
+  margin-bottom: 4px;
+  letter-spacing: 0.06em;
+}
+
+.ending-speech-text {
+  font-size: 0.98rem;
+  font-weight: 800;
+  line-height: 1.6;
+  color: #1e1615;
+}
+
+/* アクションボタン（リトライ＆Xシェア） */
+.ending-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 4px;
+  flex-wrap: wrap;
+}
+
+.btn-ending-retry {
+  font-size: 0.96rem;
+  padding: 10px 24px;
+  border-width: 2px;
+}
+
+.btn-x-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #14171a 0%, #000000 100%);
+  color: #f7f4eb;
+  border: 2px solid #d4af37;
+  border-radius: 4px;
+  padding: 10px 22px;
+  font-family: var(--font-serif);
+  font-size: 0.94rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.btn-x-share:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, #272c30 0%, #0d0f12 100%);
+  box-shadow: 0 6px 18px rgba(212, 175, 55, 0.5);
+}
+
+.x-logo {
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--c-amber-light);
+}
+
+/* ==========================================================================
+   デバッグ確認用ショートカット（画面右下隅・目立たない開発用バー）
+   ========================================================================== */
+.debug-ending-bar {
+  position: fixed;
+  right: 8px;
+  bottom: 6px;
+  z-index: 95;
+  display: flex;
+  gap: 4px;
+  opacity: 0.38;
+  transition: opacity 0.2s ease;
+}
+
+.debug-ending-bar.hidden {
+  display: none;
+}
+
+.debug-ending-bar:hover {
+  opacity: 0.95;
+}
+
+.btn-debug-end {
+  background: rgba(12, 10, 16, 0.85);
+  color: #bfb59e;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 3px;
+  padding: 2px 6px;
+  font-family: monospace, sans-serif;
+  font-size: 0.66rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-debug-end:hover {
+  background: var(--c-amber);
+  color: #120e0a;
+  border-color: #fff;
+}
+
+/* モーダル等の小画面調整（メインの帳場レイアウト自体は min-width: 1260px / min-height: 740px で固定維持し崩さない） */
+@media (max-width: 720px) {
+  .cutin-stage {
+    grid-template-columns: 1fr;
+  }
+  .cutin-actor {
+    display: none;
+  }
+  .intro-grid,
+  .ending-score-board,
+  .ending-mvp-section {
+    grid-template-columns: 1fr;
+  }
+  .ending-speech-bubble::before,
+  .ending-speech-bubble::after {
+    display: none;
+  }
+  .ending-title {
+    font-size: 1.45rem;
+  }
+  .title-main-logo {
+    font-size: 1.9rem;
+  }
+  .title-vertical-deco {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   山札編集・ガチャ・セーブの控え
+   ========================================================================== */
+.is-hidden {
+  display: none !important;
+}
+
+.collection-screen {
+  z-index: 100;
+  justify-content: flex-start;
+  background: #0c0a0e;
+}
+
+.collection-card {
+  width: min(980px, 100%);
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.16), transparent 55%),
+    linear-gradient(180deg, #1b161f 0%, #0d0c12 100%);
+  border: 2px solid var(--c-amber);
+  border-radius: 8px;
+  padding: 22px 24px 28px;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.92);
+  color: var(--c-washi);
+}
+
+.collection-header {
+  margin-bottom: 12px;
+}
+
+.collection-lead {
+  font-size: 0.86rem;
+  line-height: 1.7;
+  color: #e4dcc8;
+  margin: 8px 0 0;
+}
+
+.collection-subhead {
+  margin: 18px 0 8px;
+  font-size: 1rem;
+  letter-spacing: 0.12em;
+  color: var(--c-amber-light);
+}
+
+.collection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.collection-actions .btn-primary,
+.collection-actions .btn-secondary,
+.file-label {
+  min-height: 44px;
+  padding: 10px 14px;
+}
+
+.deck-slots {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.deck-slot {
+  min-height: 64px;
+  min-width: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: rgba(212, 175, 55, 0.08);
+  color: var(--c-washi);
+  font-family: var(--font-serif);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px;
+}
+
+.deck-slot-empty,
+.deck-slot:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.deck-slot-kanji {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--c-amber-light);
+}
+
+.deck-slot-name {
+  font-size: 0.68rem;
+  line-height: 1.2;
+}
+
+.deck-validation {
+  min-height: 1.4em;
+  font-size: 0.84rem;
+  color: #e7b4b8;
+  margin: 8px 0 0;
+}
+
+.deck-validation.is-ok {
+  color: #d7e7c8;
+}
+
+.owned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.owned-card {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 6px;
+  background: rgba(8, 8, 12, 0.55);
+}
+
+.owned-card-locked {
+  opacity: 0.72;
+}
+
+.mini-portrait {
+  width: 64px;
+  height: 78px;
+  border-radius: 4px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-portrait img.card-real-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  z-index: 2;
+}
+
+.mini-portrait.has-loaded-img .mini-portrait-kanji,
+.mini-portrait.has-loaded-img .cast-portrait-fallback-name {
+  display: none;
+}
+
+.mini-portrait-kanji {
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: rgba(244, 238, 215, 0.9);
+  z-index: 1;
+}
+
+.mini-portrait .cast-portrait-fallback-name {
+  bottom: 4px;
+  font-size: 0.62rem;
+}
+
+.owned-card-name {
+  font-size: 0.98rem;
+  margin: 0;
+}
+
+.owned-card-stats,
+.owned-card-trait,
+.owned-card-count {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #e4dcc8;
+}
+
+.owned-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.save-transfer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(212, 175, 55, 0.35);
+}
+
+.password-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.password-code {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: #100e14;
+  color: var(--c-amber-light);
+  font-family: ui-monospace, monospace;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-align: center;
+  user-select: all;
+  word-break: break-all;
+}
+
+.password-reveal .btn-secondary {
+  min-height: 44px;
+}
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: #100e14;
+  color: #f4eed7;
+  font-family: ui-monospace, monospace;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+}
+
+.save-import-text {
+  width: 100%;
+  min-height: 96px;
+  box-sizing: border-box;
+  resize: vertical;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: #100e14;
+  color: #f4eed7;
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  padding: 8px;
+}
+
+.file-label {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.file-label input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.gacha-card {
+  width: min(640px, 100%);
+}
+
+.gacha-pull-count {
+  margin: 8px 0 0;
+  font-weight: 800;
+  color: var(--c-amber-light);
+}
+
+.gacha-rates {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gacha-rate-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: rgba(8, 8, 12, 0.55);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+}
+
+.gacha-rate-pct {
+  font-weight: 800;
+  color: var(--c-amber-light);
+  min-width: 4.2em;
+  text-align: right;
+}
+
+.gacha-result-card {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.gacha-result-kicker {
+  margin: 0 0 4px;
+  color: var(--c-amber-light);
+  font-weight: 800;
+}
+
+.gacha-result-empty {
+  margin: 8px 0;
+  color: #e4dcc8;
+}
+
+.ending-gacha-note {
+  margin: 0;
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.55;
+  color: #3a2410;
+}
+
+.ending-actions .btn-ending-gacha,
+.ending-actions .btn-ending-title {
+  width: 100%;
+  min-height: 48px;
+}
+
+.ending-actions .btn-ending-gacha {
+  background: #1b140c;
+  color: #f3e5ab;
+  border: 1.5px solid #8a6a22;
+}
+
+.ending-actions .btn-ending-title {
+  background: rgba(27, 20, 12, 0.08);
+  color: #3a2410;
+  border: 1.5px solid #8a6a22;
+}
+
+@media (max-width: 820px) {
+  .deck-slots {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .owned-card {
+    grid-template-columns: 56px 1fr;
+  }
+
+  .owned-card-actions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+  }
+
+  .owned-card-actions .btn-secondary {
+    flex: 1;
+  }
+
+/* ==========================================================================
+   難易度選択UI・難易度バッジ・常世の疲労表示
+   ========================================================================== */
+.difficulty-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 18px;
+  max-width: 640px;
+}
+
+.difficulty-selector-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #e8d5a8;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+
+.difficulty-btn-group {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn-difficulty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: rgba(18, 15, 22, 0.8);
+  color: #cfc6b5;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  font-family: inherit;
+}
+
+.btn-difficulty:hover {
+  border-color: rgba(212, 175, 55, 0.75);
+  background: rgba(36, 26, 32, 0.9);
+}
+
+.btn-difficulty.active {
+  border-color: #d4af37;
+  background: linear-gradient(180deg, rgba(140, 32, 48, 0.85), rgba(75, 16, 26, 0.92));
+  color: #fff6df;
+  box-shadow: 0 0 14px rgba(212, 175, 55, 0.3);
+}
+
+.btn-difficulty .diff-name {
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.btn-difficulty .diff-sub {
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.difficulty-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: rgba(140, 32, 48, 0.65);
+  color: #fceec7;
+}
+
+.difficulty-badge.is-easy {
+  border-color: rgba(110, 185, 150, 0.6);
+  background: rgba(35, 92, 72, 0.7);
+  color: #dff7eb;
+}
+
+.cast-status-ribbon.ribbon-fatigued {
+  background: linear-gradient(90deg, rgba(95, 52, 118, 0.94), rgba(55, 28, 72, 0.94));
+  color: #f3dcff;
+  border-bottom: 1px solid rgba(210, 160, 240, 0.55);
+}
+
+.cast-card.fatigued-card .cast-stat-pill .stat-val {
+  color: #e6a8ff;
+}

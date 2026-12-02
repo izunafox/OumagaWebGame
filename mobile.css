@@ -2333,4 +2333,91 @@ img, svg {
   background: rgba(27, 20, 12, 0.08);
   color: #3a2410;
   border: 1.5px solid #8a6a22;
+
+/* ==========================================================================
+   難易度選択UI・難易度バッジ・常世の疲労表示（スマホ版）
+   ========================================================================== */
+.difficulty-selector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto 12px;
+  width: 100%;
+}
+
+.difficulty-selector-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #e8d5a8;
+  letter-spacing: 0.14em;
+}
+
+.difficulty-btn-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.btn-difficulty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: rgba(18, 15, 22, 0.82);
+  color: #cfc6b5;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.btn-difficulty.active {
+  border-color: #d4af37;
+  background: linear-gradient(180deg, rgba(140, 32, 48, 0.88), rgba(75, 16, 26, 0.94));
+  color: #fff6df;
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.28);
+}
+
+.btn-difficulty .diff-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.btn-difficulty .diff-sub {
+  font-size: 0.66rem;
+  opacity: 0.85;
+  line-height: 1.2;
+}
+
+.difficulty-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: rgba(140, 32, 48, 0.65);
+  color: #fceec7;
+}
+
+.difficulty-badge.is-easy {
+  border-color: rgba(110, 185, 150, 0.6);
+  background: rgba(35, 92, 72, 0.7);
+  color: #dff7eb;
+}
+
+.cast-status-ribbon.ribbon-fatigued {
+  background: linear-gradient(90deg, rgba(95, 52, 118, 0.94), rgba(55, 28, 72, 0.94));
+  color: #f3dcff;
+  border-bottom: 1px solid rgba(210, 160, 240, 0.55);
+}
+
+.cast-card.fatigued-card .cast-stat-pill .stat-val {
+  color: #e6a8ff;
 }
