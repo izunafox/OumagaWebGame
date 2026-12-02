@@ -150,13 +150,22 @@
     return defs[state.difficulty] || { id: state.difficulty, label: isEasyDifficulty() ? "易しい" : "標準", shortLabel: isEasyDifficulty() ? "易しい" : "標準" };
   }
 
+  function activeDifficulty() {
+    const defs = DATA.config.difficulties || {};
+    return defs[state.difficulty] || defs.normal || {};
+  }
+
   function getCastBaseStats(cast) {
     if (!cast) return { talk: 0, dance: 0, party: 0 };
-    return isEasyDifficulty() && cast.easyStats ? cast.easyStats : cast.stats;
+    return cast.stats || { talk: 0, dance: 0, party: 0 };
+  }
+
+  function fatigueEnabled() {
+    return activeDifficulty().fatigueEnabled !== false;
   }
 
   function getCastFatigueTurns(castId) {
-    if (isEasyDifficulty()) return 0;
+    if (!fatigueEnabled()) return 0;
     return state.castFatigue[castId] || 0;
   }
 
@@ -176,12 +185,35 @@
 
   function getCastPassiveType(cast) {
     if (!cast) return "";
-    return isEasyDifficulty() && cast.easyPassiveType ? cast.easyPassiveType : cast.passiveType;
+    return cast.passiveType || "";
   }
 
   function getCastTraitDesc(cast) {
     if (!cast) return "";
-    return isEasyDifficulty() && cast.easyTraitDesc ? cast.easyTraitDesc : cast.traitDesc;
+    return cast.traitDesc || "";
+  }
+
+  function rawVisitorRequirements(visitor) {
+    if (!visitor) return [];
+    if (Array.isArray(visitor.requirements) && visitor.requirements.length > 0) {
+      return visitor.requirements;
+    }
+    return [{ stat: visitor.requiredStat, value: visitor.requiredValue }];
+  }
+
+  function softenNegative(value, relief) {
+    const n = Number(value) || 0;
+    if (n >= 0 || !relief) return n;
+    return Math.min(0, n + relief);
+  }
+
+  function guestPenalty(visitor) {
+    const penalty = (visitor && visitor.penalty) || {};
+    const relief = Number(activeDifficulty().penaltyRelief || 0);
+    return {
+      reputation: softenNegative(penalty.reputation, relief),
+      spirit: softenNegative(penalty.spirit, relief)
+    };
   }
 
   function updateDifficultyUI() {
@@ -433,25 +465,27 @@
    * 来訪者の要求リストを正規化して取得（単一要求・複合要求の双方に対応）
    */
   function getVisitorRequirements(visitor) {
-    if (Array.isArray(visitor.requirements) && visitor.requirements.length > 0) {
-      return visitor.requirements;
-    }
-    return [{ stat: visitor.requiredStat, value: visitor.requiredValue }];
+    const diff = activeDifficulty();
+    const offset = Number(diff.requirementOffset || 0);
+    const minReq = Number(diff.requirementMin == null ? 1 : diff.requirementMin);
+    return rawVisitorRequirements(visitor).map((req) => ({
+      stat: req.stat,
+      value: Math.max(minReq, (Number(req.value) || 0) + offset)
+    }));
   }
 
   /**
-   * 要求値5以上の単一要求か。
-   * 素の能力の上限は4（常世）なので、座敷ボーナスのない部屋では誰も届かない。
+   * 素の要求が5以上の単一要求か。難易度で表示上の数値が下がっても、座敷への振り分けは元の要求で行う。
    * 複合要求（3＆3など）は対象外。
    */
   function isHighSingleStatVisitor(visitor) {
-    const reqs = getVisitorRequirements(visitor);
+    const reqs = rawVisitorRequirements(visitor);
     if (reqs.length !== 1) return false;
     return (reqs[0].value || 0) >= 5;
   }
 
   function highReqStat(visitor) {
-    return getVisitorRequirements(visitor)[0].stat;
+    return rawVisitorRequirements(visitor)[0].stat;
   }
 
   /** bonusStat がその属性の座敷インデックス（到達可能な部屋） */
@@ -534,7 +568,7 @@
    */
   function drawVisitorsForNight(nightNumber) {
     const candidates = DATA.visitors.filter((v) => {
-      const reqs = getVisitorRequirements(v);
+      const reqs = rawVisitorRequirements(v);
       const maxReq = Math.max(...reqs.map((r) => r.value || 0));
       const isComposite = reqs.length > 1;
       const tier = v.tier || "early";
@@ -826,8 +860,9 @@
 
     const isSuccess = Boolean(cast) && checks.every((c) => c.passed);
 
-    let deltaRep = isSuccess ? (visitor.reward.reputation || 0) : (visitor.penalty.reputation || 0);
-    let deltaSpi = isSuccess ? (visitor.reward.spirit || 0) : (visitor.penalty.spirit || 0);
+    const penalty = guestPenalty(visitor);
+    let deltaRep = isSuccess ? (visitor.reward.reputation || 0) : penalty.reputation;
+    let deltaSpi = isSuccess ? (visitor.reward.spirit || 0) : penalty.spirit;
 
     if (cast) {
       if (isSuccess) {
@@ -1138,8 +1173,8 @@
         state.castCooldowns[cast.id] = Math.max(0, state.castCooldowns[cast.id] - 1);
       }
 
-      // 標準難易度：常世など疲労設定のある誘魅は、使用後しばらく弱体化
-      if (!isEasyDifficulty() && (cast.fatigueTurns || 0) > 0) {
+      // 常世など疲労設定のある誘魅は、使用後しばらく弱体化（易しいでも同じ。設定で fatigueEnabled: false のときだけ無効）
+      if (fatigueEnabled() && (cast.fatigueTurns || 0) > 0) {
         if (usedCastIdsThisNight.has(cast.id)) {
           state.castFatigue[cast.id] = cast.fatigueTurns;
           addLog(
@@ -1293,7 +1328,7 @@
         .join("");
 
       const rewardStr = formatStake(visitor.reward, true);
-      const penaltyStr = formatStake(visitor.penalty, false);
+      const penaltyStr = formatStake(guestPenalty(visitor), false);
 
       let slotInnerHTML = "";
       if (assignedCast) {

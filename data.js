@@ -27,18 +27,29 @@ window.GAME_DATA = {
     // false にすると従来どおり座敷と無関係に抽選する（難易度切替用）。
     matchHighReqToRoom: true,
     defaultDifficulty: "normal",
+    // 難易度は客人側だけを変える。誘魅の能力・特性は標準も易しいも同じ。
+    // requirementOffset: 各要求値に足す（最低 requirementMin）。penaltyRelief: 失敗時の負の評判・雅を 0 方向へ寄せる幅。
+    // fatigueEnabled: 常世などの使用後疲労。false のときだけ無効。
     difficulties: {
       normal: {
         id: "normal",
         label: "標準",
         shortLabel: "標準",
-        desc: "各誘魅の能力合計6以下・常世の疲労あり。固有能力を活かして挑む帳場"
+        desc: "客人の要求はそのまま。誘魅の能力は難易度で変わらない",
+        requirementOffset: 0,
+        penaltyRelief: 0,
+        requirementMin: 1,
+        fatigueEnabled: true
       },
       easy: {
         id: "easy",
         label: "易しい",
         shortLabel: "易しい",
-        desc: "従来のゆとりある能力値で気軽に遊べる帳場"
+        desc: "誘魅は標準と同じ。客人の要求を1下げる（最低1）。失敗したときの減少は標準と同じ",
+        requirementOffset: -1,
+        penaltyRelief: 0,
+        requirementMin: 1,
+        fatigueEnabled: true
       }
     }
   },
@@ -130,14 +141,9 @@ window.GAME_DATA = {
       accentColor: "#d4af37",
       isSpecialSSR: true,
       deploySpiritCost: 1, // 配置時に「雅」を1消費（解除時に+1返却）
-      fatigueTurns: 2, // 標準難易度：使用後2夜の間、疲労で全能力-2
+      fatigueTurns: 2, // 使用後2夜の間、疲労で全能力-2（標準・易しいとも）
       fatiguePenalty: 2,
       stats: {
-        talk: 4,
-        dance: 4,
-        party: 4
-      },
-      easyStats: {
         talk: 4,
         dance: 4,
         party: 4
@@ -145,7 +151,6 @@ window.GAME_DATA = {
       passiveType: "deploy_cost_spirit",
       traitName: "女将の威光",
       traitDesc: "配置時に『雅』を1消費（解除で返却／雅1以下は配置不可）。使用後2夜は疲労で全能力-2",
-      easyTraitDesc: "配置時に『雅』を1消費する（解除で返却／雅1以下は配置不可）",
       cooldownTurns: 0,
       quote: "「彼岸旅館『逢曲時』へようこそ。迷いし貴方の魂を浄化する神楽、どうぞ見惚れて無事に現世へお還りなさいませ」",
       endingQuotes: {
@@ -167,11 +172,6 @@ window.GAME_DATA = {
         talk: 1,
         dance: 3,
         party: 1
-      },
-      easyStats: {
-        talk: 1,
-        dance: 4,
-        party: 2
       },
       passiveType: "room_affinity",
       traitName: "鎮魂の神楽",
@@ -198,16 +198,9 @@ window.GAME_DATA = {
         dance: 1,
         party: 4
       },
-      easyStats: {
-        talk: 2,
-        dance: 1,
-        party: 4
-      },
       passiveType: "banquet_gamble",
-      easyPassiveType: "room_affinity",
       traitName: "獄門の歓待",
       traitDesc: "「彼岸月見の宴席」で成功時『評判』+1（ただし失敗時は評判-1）",
-      easyTraitDesc: "「彼岸月見の宴席」に配置時、さらに【座興】+1（計+2）",
       cooldownTurns: 0,
       quote: "「獄門の鬼、ならくじゃ。酒の肴はヒトの魂……くふふ、今宵は極上の宴席へご案内いたしましょう」",
       endingQuotes: {
@@ -229,11 +222,6 @@ window.GAME_DATA = {
         talk: 3,
         dance: 1,
         party: 1
-      },
-      easyStats: {
-        talk: 4,
-        dance: 1,
-        party: 2
       },
       passiveType: "room_affinity",
       traitName: "現世繋ぎの語らい",
@@ -257,11 +245,6 @@ window.GAME_DATA = {
       accentColor: "#c92a42",
       stats: {
         talk: 2,
-        dance: 3,
-        party: 1
-      },
-      easyStats: {
-        talk: 3,
         dance: 3,
         party: 1
       },
@@ -291,11 +274,6 @@ window.GAME_DATA = {
         dance: 1,
         party: 2
       },
-      easyStats: {
-        talk: 3,
-        dance: 1,
-        party: 3
-      },
       passiveType: "reduce_penalty_on_fail",
       passiveValue: 1,
       traitName: "宴会場の取り成し",
@@ -322,11 +300,6 @@ window.GAME_DATA = {
         dance: 4,
         party: 1
       },
-      easyStats: {
-        talk: 1,
-        dance: 3,
-        party: 3
-      },
       passiveType: "bonus_spirit_on_success",
       passiveValue: 1,
       traitName: "宵闇に響く美声",
@@ -349,11 +322,6 @@ window.GAME_DATA = {
       imagePath: "image/nyaru.png",
       accentColor: "#c92a2a",
       stats: {
-        talk: 2,
-        dance: 2,
-        party: 2
-      },
-      easyStats: {
         talk: 2,
         dance: 2,
         party: 2
@@ -384,11 +352,6 @@ window.GAME_DATA = {
         dance: 1,
         party: 1
       },
-      easyStats: {
-        talk: 4,
-        dance: 1,
-        party: 1
-      },
       passiveType: "veteran_maid",
       passiveValue: 1,
       traitName: "古参の目配り",
@@ -415,17 +378,10 @@ window.GAME_DATA = {
         dance: 2,
         party: 2
       },
-      easyStats: {
-        talk: 2,
-        dance: 2,
-        party: 2
-      },
       passiveType: "composite_specialist",
-      easyPassiveType: "all_rounder_maid",
       passiveValue: 1,
       traitName: "そつなき給仕",
       traitDesc: "複合要求（2属性）の客人に対して全能力+1",
-      easyTraitDesc: "お座敷の得意属性以外の能力も+1される（どのお座敷でも全能力3として対応）",
       cooldownTurns: 0,
       quote: "「女中の四葩でございます。語らいも神楽も宴の席も、どうぞ安心してお任せくださいませ」",
       endingQuotes: {
