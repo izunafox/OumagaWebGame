@@ -18,7 +18,9 @@
     reputation: DATA.config.initialReputation, // 評判
     spirit: DATA.config.initialSpirit,         // 雅（みやび）
     selectedCastId: null,     // クリック選択中の誘魅ID
-    handCastIds: [],          // 今夜の手札として配られた5名の誘魅ID配列
+    handCastIds: [],          // 今夜の手札（山札内の個体ID。重複がないときはキャストIDと同じ）
+    deckInstances: [],        // 今プレイの山札 [{ instanceId, castId }]
+    clearRewardGranted: false, // この対局のクリア報酬を既に足したか
     bellUsedThisNight: false, // 今夜「帳場の呼び鈴（手札入替）」を使用したか
     roomState: {},            // { [roomId]: { visitor, assignedCastId, result } }
     castCooldowns: {},        // { [castId]: remainingTurns }（1ターン休み管理）
@@ -74,7 +76,12 @@
     endingMvpSpeaker: document.getElementById("ending-mvp-speaker"),
     endingMvpQuote: document.getElementById("ending-mvp-quote"),
     btnEndingRetry: document.getElementById("btn-ending-retry"),
+    btnEndingTitle: document.getElementById("btn-ending-title"),
     btnEndingShare: document.getElementById("btn-ending-share"),
+    endingGachaNote: document.getElementById("ending-gacha-note"),
+    btnEndingGacha: document.getElementById("btn-ending-gacha"),
+    btnTitleDeck: document.getElementById("btn-title-deck"),
+    btnTitleGacha: document.getElementById("btn-title-gacha"),
     debugEndingBar: document.getElementById("debug-ending-bar"),
     btnHelp: document.getElementById("btn-help"),
     helpModal: document.getElementById("help-modal"),
@@ -108,6 +115,327 @@
   const isMobileLayout = Boolean(document.querySelector(".mobile-app-container"));
   // デバッグ用エンディングバーは ?debug=1 のときだけ出す
   const debugEnabled = new URLSearchParams(window.location.search).get("debug") === "1";
+
+  /* ==========================================================================
+     セーブ（localStorage に JSON 一つ）・山札・ガチャ
+     ========================================================================== */
+  const SAVE_KEY = "oumagatoki-save";
+  const SAVE_VERSION = 1;
+  const TUTORIAL_KEY = "oumagatoki-tutorial-seen";
+  const DECK_SIZE = DATA.config.deckSize || 10;
+
+  function starterCasts() {
+    return DATA.casts.filter((cast) => cast.pool !== "gacha");
+  }
+
+  function gachaCasts() {
+    return DATA.casts.filter((cast) => cast.pool === "gacha");
+  }
+
+  function castById(id) {
+    return DATA.casts.find((cast) => cast.id === id) || null;
+  }
+
+  function defaultOwned() {
+    const owned = {};
+    starterCasts().forEach((cast) => {
+      owned[cast.id] = 1;
+    });
+    return owned;
+  }
+
+  function defaultDeck() {
+    return starterCasts().map((cast) => cast.id);
+  }
+
+  function defaultSave() {
+    return {
+      version: SAVE_VERSION,
+      owned: defaultOwned(),
+      deck: defaultDeck(),
+      gachaPulls: 0,
+      clearCount: 0,
+      tutorialSeen: false
+    };
+  }
+
+  function clampInt(value, min, max) {
+    const n = Math.floor(Number(value));
+    if (!Number.isFinite(n)) return min;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function readLegacyTutorial() {
+    try {
+      return window.localStorage.getItem(TUTORIAL_KEY) === "1";
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function writeLegacyTutorial() {
+    try {
+      window.localStorage.setItem(TUTORIAL_KEY, "1");
+    } catch (err) {
+      /* 保存できない環境では、セーブオブジェクト側だけを正とする */
+    }
+  }
+
+  /**
+   * 古い version を一段ずつ上げる。
+   * SAVE_MIGRATIONS[n] は version が n のオブジェクトを n+1 にする。
+   */
+  const SAVE_MIGRATIONS = [
+    function migrate0to1(data) {
+      const src = data && typeof data === "object" ? data : {};
+      return {
+        version: 1,
+        owned: src.owned,
+        deck: src.deck,
+        gachaPulls: src.gachaPulls,
+        clearCount: src.clearCount,
+        tutorialSeen: Boolean(src.tutorialSeen)
+      };
+    }
+  ];
+
+  function limitDeckByOwned(deck, owned) {
+    const used = {};
+    const next = [];
+    deck.forEach((id) => {
+      const cap = owned[id] || 0;
+      const have = used[id] || 0;
+      if (!castById(id) || have >= cap) return;
+      used[id] = have + 1;
+      next.push(id);
+    });
+    return next;
+  }
+
+  function fillDeck(deck, owned) {
+    const next = deck.slice();
+    if (next.length >= DECK_SIZE) return next.slice(0, DECK_SIZE);
+    const order = defaultDeck().concat(gachaCasts().map((cast) => cast.id));
+    const used = {};
+    next.forEach((id) => {
+      used[id] = (used[id] || 0) + 1;
+    });
+    order.forEach((id) => {
+      while (next.length < DECK_SIZE && (used[id] || 0) < (owned[id] || 0)) {
+        used[id] = (used[id] || 0) + 1;
+        next.push(id);
+      }
+    });
+    return next;
+  }
+
+  /**
+   * 壊れた・欠けたセーブを、遊べる形に直す。
+   * 所持が一つも読めなければ初期帳場へ戻す（ガチャ回数・クリア回数・手引フラグは残す）。
+   * 初期の女中は1枚を下回らない。山札は所持枚数の範囲でちょうど10名に揃える。
+   */
+  function sanitizeSave(input) {
+    const defaults = defaultSave();
+    const src = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+    const owned = {};
+    if (src.owned && typeof src.owned === "object" && !Array.isArray(src.owned)) {
+      Object.entries(src.owned).forEach(([id, count]) => {
+        if (!castById(id)) return;
+        const n = clampInt(count, 0, 99);
+        if (n > 0) owned[id] = n;
+      });
+    }
+    const tutorialSeen = Boolean(src.tutorialSeen);
+    const gachaPulls = clampInt(src.gachaPulls, 0, 999);
+    const clearCount = clampInt(src.clearCount, 0, 9999);
+    if (Object.keys(owned).length === 0) {
+      return {
+        ...defaults,
+        gachaPulls,
+        clearCount,
+        tutorialSeen: tutorialSeen || defaults.tutorialSeen,
+        version: SAVE_VERSION
+      };
+    }
+    starterCasts().forEach((cast) => {
+      if (!owned[cast.id]) owned[cast.id] = 1;
+    });
+    let deck = Array.isArray(src.deck) ? src.deck.map((id) => String(id)) : [];
+    deck = limitDeckByOwned(deck, owned);
+    deck = fillDeck(deck, owned);
+    if (deck.length !== DECK_SIZE) {
+      deck = defaults.deck.slice();
+    }
+    return {
+      version: SAVE_VERSION,
+      owned,
+      deck,
+      gachaPulls,
+      clearCount,
+      tutorialSeen
+    };
+  }
+
+  function migrateSave(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return sanitizeSave(null);
+    let data = raw;
+    let version = clampInt(data.version, 0, 99);
+    if (version > SAVE_VERSION) {
+      const sanitized = sanitizeSave(data);
+      sanitized.version = version;
+      return sanitized;
+    }
+    while (version < SAVE_VERSION) {
+      const step = SAVE_MIGRATIONS[version];
+      if (typeof step !== "function") break;
+      data = step(data) || {};
+      const next = clampInt(data.version, 0, 99);
+      version = next > version ? next : version + 1;
+      data.version = version;
+    }
+    return sanitizeSave(data);
+  }
+
+  let playerSave = defaultSave();
+
+  function persistSave() {
+    try {
+      window.localStorage.setItem(SAVE_KEY, JSON.stringify(playerSave));
+      if (playerSave.tutorialSeen) writeLegacyTutorial();
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function loadSave() {
+    let raw = null;
+    let parsed = null;
+    try {
+      raw = window.localStorage.getItem(SAVE_KEY);
+      if (raw) parsed = JSON.parse(raw);
+    } catch (err) {
+      parsed = null;
+    }
+    if (!raw || !parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      playerSave = defaultSave();
+      playerSave.tutorialSeen = readLegacyTutorial();
+      persistSave();
+      return;
+    }
+    playerSave = migrateSave(parsed);
+    if (!playerSave.tutorialSeen && readLegacyTutorial()) {
+      playerSave.tutorialSeen = true;
+    }
+    persistSave();
+  }
+
+  function exportSaveText() {
+    return JSON.stringify(playerSave, null, 2);
+  }
+
+  function gachaTable() {
+    return gachaCasts().map((cast) => ({
+      id: cast.id,
+      weight: cast.gachaWeight > 0 ? cast.gachaWeight : 1
+    }));
+  }
+
+  /**
+   * いまの所持に対する実際の排出率。
+   * 未所持が残っているあいだは未所持だけが対象。全員所持後は同じ重みで控え（重複）になる。
+   */
+  function currentGachaRates() {
+    const table = gachaTable();
+    const unowned = table.filter((row) => (playerSave.owned[row.id] || 0) <= 0);
+    const source = unowned.length > 0 ? unowned : table;
+    const total = source.reduce((sum, row) => sum + row.weight, 0) || 1;
+    const duplicateMode = unowned.length === 0;
+    return table.map((row) => {
+      const active = source.find((item) => item.id === row.id);
+      return {
+        id: row.id,
+        rate: active ? active.weight / total : 0,
+        duplicateMode
+      };
+    });
+  }
+
+  function pullGachaOnce() {
+    if ((playerSave.gachaPulls || 0) <= 0) return null;
+    const rates = currentGachaRates().filter((row) => row.rate > 0);
+    if (rates.length === 0) return null;
+    const roll = Math.random();
+    let cursor = 0;
+    let picked = rates[rates.length - 1];
+    for (let i = 0; i < rates.length; i++) {
+      cursor += rates[i].rate;
+      if (roll < cursor) {
+        picked = rates[i];
+        break;
+      }
+    }
+    playerSave.gachaPulls -= 1;
+    const before = playerSave.owned[picked.id] || 0;
+    playerSave.owned[picked.id] = before + 1;
+    persistSave();
+    return {
+      castId: picked.id,
+      isDuplicate: before > 0,
+      copies: playerSave.owned[picked.id]
+    };
+  }
+
+  /**
+   * クリア条件：第五夜を終え、評判も雅も 0 にならなかった結末（極上の夜・良き夜）。
+   * 途中、および第五夜の判定中にどちらかが 0 になった悪い結末は対象外。
+   * ?debug=1 の確認表示では増やさない。1クリアにつき権利はちょうど 1。
+   */
+  function grantClearPull() {
+    playerSave.gachaPulls += 1;
+    playerSave.clearCount += 1;
+    persistSave();
+  }
+
+  function countsIn(list) {
+    const counts = {};
+    list.forEach((id) => {
+      if (!id) return;
+      counts[id] = (counts[id] || 0) + 1;
+    });
+    return counts;
+  }
+
+  function deckInstancesFrom(ids) {
+    const seen = {};
+    return ids.map((castId) => {
+      seen[castId] = (seen[castId] || 0) + 1;
+      const n = seen[castId];
+      return {
+        castId,
+        instanceId: n === 1 ? castId : `${castId}#${n}`
+      };
+    });
+  }
+
+  function rebuildSessionDeck() {
+    state.deckInstances = deckInstancesFrom(playerSave.deck);
+  }
+
+  function castFromInstance(instanceId) {
+    const inst = (state.deckInstances || []).find((item) => item.instanceId === instanceId);
+    const castId = inst ? inst.castId : String(instanceId || "").split("#")[0];
+    return castById(castId);
+  }
+
+  function formatRate(rate) {
+    if (!rate || rate <= 0) return "0%";
+    const rounded = Math.round(rate * 1000) / 10;
+    return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
+  }
+
+  loadSave();
+  rebuildSessionDeck();
 
   // 進行中の夜解決・カットイン・宵の口タイマーをまとめて破棄するための世代番号
   let flowEpoch = 0;
@@ -310,6 +638,8 @@
     state.castCooldowns = {};
     state.castStats = {};
     state.totalSuccessCount = 0;
+    state.clearRewardGranted = false;
+    rebuildSessionDeck();
 
     DATA.casts.forEach((c) => {
       state.castCooldowns[c.id] = 0;
@@ -516,13 +846,17 @@
   }
 
   /**
-   * 山札（全10名）から「1ターン休み」の誘魅を除外し、ランダムで手札（5名）をドローする
+   * プレイヤーの山札（10名。控えの重複は別個体）から「1ターン休み」を除外し、手札をドローする
    */
+  function livingInstances() {
+    return (state.deckInstances || []).filter((inst) => (state.castCooldowns[inst.castId] || 0) <= 0);
+  }
+
   function drawInitialHand() {
-    const availablePool = DATA.casts.filter((c) => (state.castCooldowns[c.id] || 0) <= 0);
+    const availablePool = livingInstances();
     shuffleArray(availablePool);
     const count = Math.min(DATA.config.handSize || 5, availablePool.length);
-    state.handCastIds = availablePool.slice(0, count).map((c) => c.id);
+    state.handCastIds = availablePool.slice(0, count).map((inst) => inst.instanceId);
   }
 
   /**
@@ -558,9 +892,9 @@
     state.bellUsedThisNight = true;
     state.selectedCastId = null;
 
-    const allEligibleIds = DATA.casts
-      .filter((c) => (state.castCooldowns[c.id] || 0) <= 0 && !assignedIds.has(c.id))
-      .map((c) => c.id);
+    const allEligibleIds = livingInstances()
+      .map((inst) => inst.instanceId)
+      .filter((id) => !assignedIds.has(id));
 
     const outsideHandPool = allEligibleIds.filter((id) => !unplacedHandIds.includes(id));
     const returnedPool = allEligibleIds.filter((id) => unplacedHandIds.includes(id));
@@ -574,7 +908,7 @@
     state.handCastIds = [...Array.from(assignedIds), ...newlyDrawnIds];
 
     const drawnNames = newlyDrawnIds
-      .map((id) => DATA.casts.find((c) => c.id === id)?.name)
+      .map((id) => castFromInstance(id)?.name)
       .filter(Boolean)
       .join("・");
 
@@ -608,9 +942,12 @@
     drawInitialHand();
 
     const nightLabel = NIGHT_LABELS[nightNumber - 1] || `第${nightNumber}夜`;
-    const restingNames = DATA.casts
-      .filter((c) => (state.castCooldowns[c.id] || 0) > 0)
-      .map((c) => c.name);
+    const restingNames = [];
+    (state.deckInstances || []).forEach((inst) => {
+      if ((state.castCooldowns[inst.castId] || 0) <= 0) return;
+      const name = castById(inst.castId)?.name;
+      if (name && !restingNames.includes(name)) restingNames.push(name);
+    });
     const restText = restingNames.length > 0 ? `（今宵休み：${restingNames.join("・")}）` : "";
 
     addLog(`―― 【${nightLabel}・宵の口】現世から迷い込んだ三組の客人が見えられ、待機の誘魅巫女${state.handCastIds.length}名が帳場へ揃いました。${restText}`);
@@ -647,10 +984,11 @@
     // 他のお座敷に「古参女中・らぼ」が配置されているか判定
     const isLaboInOtherRoom = Object.entries(state.roomState).some(([rId, rSt]) => {
       if (rId === room.id || !rSt?.assignedCastId) return false;
-      const otherCast = DATA.casts.find((c) => c.id === rSt.assignedCastId);
+      const otherCast = castFromInstance(rSt.assignedCastId);
       return otherCast?.passiveType === "veteran_maid";
     });
     let laboSupportUsed = false;
+    let echoNote = "";
 
     const checks = reqs.map((req) => {
       const statKey = req.stat;
@@ -687,6 +1025,15 @@
       } else if (cast.passiveType === "all_rounder_maid") {
         // 女中・四葩【そつなき給仕】：お座敷の得意属性以外の能力も+1
         affinityBonus += cast.passiveValue || 1;
+      } else if (
+        cast.passiveType === "dance_party_echo" &&
+        (room.bonusStat === "dance" || room.bonusStat === "party") &&
+        statKey === (room.bonusStat === "dance" ? "party" : "dance")
+      ) {
+        // 女中・紫苑【紫苑の残香】：神楽舞台と宴席で、得意でないほうの神楽／座興にも+1
+        const echo = cast.passiveValue || 1;
+        affinityBonus += echo;
+        echoNote = `${cast.name}効果：${statMeta.name}+${echo}`;
       }
 
       // 女中・らぼ【古参の目配り】：他の座敷にらぼが配置中なら【話術】+1
@@ -713,6 +1060,9 @@
 
     if (cast && laboSupportUsed) {
       passiveNotes.push("らぼ目配り：話術+1");
+    }
+    if (cast && echoNote) {
+      passiveNotes.push(echoNote);
     }
 
     const isSuccess = Boolean(cast) && checks.every((c) => c.passed);
@@ -742,6 +1092,14 @@
               passiveNotes.push(`${cast.name}効果：雅+${addVal}`);
             }
           }
+        } else if (cast.passiveType === "exact_clear_spirit") {
+          // 女中・銀【銀鏡の見立て】：要求をすべてちょうど満たした成功でのみ雅+1
+          const exact = checks.every((chk) => chk.totalVal === chk.reqVal);
+          if (exact) {
+            const addSpi = cast.passiveValue || 1;
+            deltaSpi += addSpi;
+            passiveNotes.push(`${cast.name}効果：雅+${addSpi}`);
+          }
         }
       } else {
         if (cast.passiveType === "reduce_penalty_on_fail") {
@@ -757,6 +1115,13 @@
           }
           if (reduced) {
             passiveNotes.push(`${cast.name}効果：ペナルティ-${reduceVal}軽減`);
+          }
+        } else if (cast.passiveType === "reduce_reputation_penalty") {
+          // 女中・あんのん【安穏の茶】：評判のペナルティだけを1軽減する
+          const reduceVal = cast.passiveValue || 1;
+          if (deltaRep < 0) {
+            deltaRep = Math.min(0, deltaRep + reduceVal);
+            passiveNotes.push(`${cast.name}効果：評判-${reduceVal}軽減`);
           }
         }
       }
@@ -788,9 +1153,7 @@
         previews[room.id] = null;
         return;
       }
-      const assignedCast = rState.assignedCastId
-        ? DATA.casts.find((c) => c.id === rState.assignedCastId) || null
-        : null;
+      const assignedCast = rState.assignedCastId ? castFromInstance(rState.assignedCastId) : null;
       const preview = evaluateAssignment(room, rState.visitor, assignedCast, {
         reputation: simRep,
         spirit: simSpi
@@ -811,7 +1174,7 @@
     if (state.phase !== "assign") return;
     if (!state.handCastIds.includes(castId)) return;
 
-    const cast = DATA.casts.find((c) => c.id === castId);
+    const cast = castFromInstance(castId);
     if (!cast) return;
 
     const targetRoomState = state.roomState[roomId];
@@ -825,7 +1188,7 @@
 
     const wasAlreadyAssignedElsewhere = isCastCurrentlyAssigned(castId);
     const prevCastInTargetRoom = targetRoomState.assignedCastId
-      ? DATA.casts.find((c) => c.id === targetRoomState.assignedCastId)
+      ? castFromInstance(targetRoomState.assignedCastId)
       : null;
 
     const costToPay = !wasAlreadyAssignedElsewhere ? (cast.deploySpiritCost || 0) : 0;
@@ -871,7 +1234,7 @@
     if (state.phase !== "assign") return;
     const rState = state.roomState[roomId];
     if (rState && rState.assignedCastId) {
-      const removedCast = DATA.casts.find((c) => c.id === rState.assignedCastId);
+      const removedCast = castFromInstance(rState.assignedCastId);
       rState.assignedCastId = null;
 
       if (removedCast && (removedCast.deploySpiritCost || 0) > 0) {
@@ -891,7 +1254,7 @@
     Object.keys(state.roomState).forEach((roomId) => {
       const cId = state.roomState[roomId].assignedCastId;
       if (cId) {
-        const c = DATA.casts.find((item) => item.id === cId);
+        const c = castFromInstance(cId);
         if (c && (c.deploySpiritCost || 0) > 0) {
           totalRefund += c.deploySpiritCost;
           refundedNames.push(c.fullName);
@@ -930,7 +1293,7 @@
       const room = DATA.rooms[i];
       const rState = state.roomState[room.id];
       const visitor = rState.visitor;
-      const cast = DATA.casts.find((c) => c.id === rState.assignedCastId) || null;
+      const cast = rState.assignedCastId ? castFromInstance(rState.assignedCastId) : null;
 
       if (cast) {
         usedCastIdsThisNight.add(cast.id);
@@ -1145,7 +1508,7 @@
     DATA.rooms.forEach((room) => {
       const rState = state.roomState[room.id];
       const visitor = rState.visitor;
-      const assignedCast = DATA.casts.find((c) => c.id === rState.assignedCastId) || null;
+      const assignedCast = rState.assignedCastId ? castFromInstance(rState.assignedCastId) : null;
       const roomBonusMeta = DATA.statsMeta[room.bonusStat];
       const affinityCast = DATA.casts.find((c) => c.id === room.affinityCastId);
       const reqs = getVisitorRequirements(visitor);
@@ -1354,8 +1717,19 @@
       }
     });
 
-    const restingCasts = DATA.casts.filter((c) => (state.castCooldowns[c.id] || 0) > 0);
-    const deckRemaining = Math.max(0, DATA.casts.length - state.handCastIds.length - restingCasts.length);
+    const restingCasts = [];
+    (state.deckInstances || []).forEach((inst) => {
+      if ((state.castCooldowns[inst.castId] || 0) <= 0) return;
+      const cast = castById(inst.castId);
+      if (cast && !restingCasts.includes(cast)) restingCasts.push(cast);
+    });
+    const restingCount = (state.deckInstances || []).filter(
+      (inst) => (state.castCooldowns[inst.castId] || 0) > 0
+    ).length;
+    const deckRemaining = Math.max(
+      0,
+      (state.deckInstances || []).length - state.handCastIds.length - restingCount
+    );
     if (dom.deckStatusBadge) {
       const restLabel =
         restingCasts.length > 0
@@ -1364,12 +1738,12 @@
       dom.deckStatusBadge.textContent = `控え：${deckRemaining}名${restLabel}`;
     }
 
-    state.handCastIds.forEach((castId) => {
-      const cast = DATA.casts.find((c) => c.id === castId);
+    state.handCastIds.forEach((instanceId) => {
+      const cast = castFromInstance(instanceId);
       if (!cast) return;
 
-      const assignedRoomName = castToRoomName[cast.id] || null;
-      const isSelected = state.selectedCastId === cast.id;
+      const assignedRoomName = castToRoomName[instanceId] || null;
+      const isSelected = state.selectedCastId === instanceId;
       const deployCost = cast.deploySpiritCost || 0;
       const isCostLocked = !assignedRoomName && deployCost > 0 && state.spirit <= deployCost;
       const isDisabled = state.phase !== "assign" || isCostLocked;
@@ -1384,7 +1758,7 @@
 
       // スマホは横スワイプで手札を送る。HTML5ドラッグを有効にするとスワイプと衝突する
       card.draggable = !isMobileLayout && !isDisabled;
-      card.dataset.castId = cast.id;
+      card.dataset.castId = instanceId;
 
       const portraitImgHTML = buildCardImageHTML(cast.imagePath, cast.fullName);
 
@@ -1427,6 +1801,11 @@
         <div class="cast-portrait" style="background: radial-gradient(circle at 50% 45%, ${cast.accentColor}77, #0d0c12 85%)">
           ${portraitImgHTML}
           <span class="cast-portrait-kanji">${escapeHtml(cast.kanjiWatermark)}</span>
+          ${
+            (cast.imagePath || "").trim()
+              ? ""
+              : `<span class="cast-portrait-fallback-name">${escapeHtml(cast.name)}</span>`
+          }
           <div class="cast-portrait-overlay">
             <span class="cast-role-tag">${escapeHtml(cast.title)}${costPillHTML}</span>
           </div>
@@ -1453,7 +1832,7 @@
           }
           // クリック選択とは別経路。ここで selectedCastId を立てて再描画しないと、
           // ドロップをキャンセルしたあと見た目は未選択のまま次の座敷クリックで配置される。
-          e.dataTransfer.setData("text/plain", cast.id);
+          e.dataTransfer.setData("text/plain", instanceId);
           e.dataTransfer.effectAllowed = "move";
         });
       }
@@ -1491,7 +1870,7 @@
           );
           return;
         }
-        state.selectedCastId = state.selectedCastId === cast.id ? null : cast.id;
+        state.selectedCastId = state.selectedCastId === instanceId ? null : instanceId;
         renderAll();
       });
 
@@ -1525,10 +1904,11 @@
     if (!dom.selectionHint) return;
 
     if (state.selectedCastId) {
-      const c = DATA.casts.find((item) => item.id === state.selectedCastId);
+      const c = castFromInstance(state.selectedCastId);
+      const label = c ? c.fullName : "誘魅";
       dom.selectionHint.textContent = isMobileLayout
-        ? `【${c.fullName}】を選択中 ― お座敷をタップ`
-        : `【${c.fullName}】を選択中 ― 配置先のお座敷をクリック`;
+        ? `【${label}】を選択中 ― お座敷をタップ`
+        : `【${label}】を選択中 ― 配置先のお座敷をクリック`;
     } else if (isMobileLayout) {
       dom.selectionHint.textContent = "カードをタップして選択";
     } else {
@@ -1587,12 +1967,21 @@
    * 優先順位：1. おもてなし成功回数が多い ＞ 2. 配置回数が多い ＞ 3. DATA.casts定義順（すべて0回なら筆頭「女将・常世」）
    */
   function selectMvpCast() {
-    let bestCast = DATA.casts[0];
+    const ordered = [];
+    (state.deckInstances || []).forEach((inst) => {
+      if (!ordered.includes(inst.castId)) ordered.push(inst.castId);
+    });
+    if (ordered.length === 0) {
+      starterCasts().forEach((cast) => ordered.push(cast.id));
+    }
+    let bestCast = castById(ordered[0]) || DATA.casts[0];
     let bestSuccess = -1;
     let bestDeploy = -1;
 
-    DATA.casts.forEach((cast) => {
-      const st = state.castStats[cast.id] || { successCount: 0, deployCount: 0 };
+    ordered.forEach((id) => {
+      const cast = castById(id);
+      if (!cast) return;
+      const st = state.castStats[id] || { successCount: 0, deployCount: 0 };
       if (
         st.successCount > bestSuccess ||
         (st.successCount === bestSuccess && st.deployCount > bestDeploy)
@@ -1671,6 +2060,43 @@
   }
 
   /**
+   * クリア報酬とエンディングのガチャ案内。
+   * 極上の夜・良き夜（第五夜を評判と雅が残ったまま終えた）だけ、権利を1つ足す。
+   */
+  function applyClearReward(endingType, isDebug) {
+    const note = dom.endingGachaNote;
+    const button = dom.btnEndingGacha;
+    const hideButton = () => {
+      if (button) button.classList.add("is-hidden");
+    };
+    if (isDebug) {
+      if (note) note.textContent = "確認用の表示です。誘魅を招く権利は増えません。";
+      hideButton();
+      return;
+    }
+    if (endingType !== "true" && endingType !== "normal") {
+      if (note) {
+        note.textContent = "帳場が閉じた夜には、新しい誘魅は訪れません。五夜を評判と雅が残ったまま終えると、招く権利を1つ得ます。";
+      }
+      hideButton();
+      return;
+    }
+    if (!state.clearRewardGranted) {
+      state.clearRewardGranted = true;
+      grantClearPull();
+    }
+    const pulls = playerSave.gachaPulls;
+    if (note) {
+      note.textContent = `五夜を守り抜きました。誘魅を招く権利を1つ授かりました（いま ${pulls} 回）。`;
+    }
+    if (button) {
+      button.classList.remove("is-hidden");
+      button.textContent = `🔔 誘魅を招く（${pulls}）`;
+    }
+    refreshCollectionChrome();
+  }
+
+  /**
    * 豪華リザルト画面（帳場日報：エンディング3分岐）を表示
    * @param {"true" | "normal" | "bad"} endingType
    * @param {{ isDebug?: boolean }} options
@@ -1680,6 +2106,7 @@
     // 裏で解決処理がエンディングに重なって進んでしまう
     abortPendingFlow();
     state.phase = "modal";
+    applyClearReward(endingType, Boolean(options.isDebug));
 
     // 他のオーバーレイが開いていれば閉じる
     dom.cutinOverlay?.classList.add("hidden");
@@ -1798,7 +2225,7 @@
       dom.endingMvpQuote.textContent = quoteText;
     }
 
-    // 4. アクションボタン（リトライ ＆ Xで呟く）
+    // 4. アクションボタン（リトライ ＆ ガチャ ＆ Xで呟く）
     if (dom.btnEndingRetry) {
       dom.btnEndingRetry.onclick = () => {
         dom.endingModal.classList.add("hidden");
@@ -2026,8 +2453,6 @@
   /* ==========================================================================
      開帳の要点（初回だけ自動、手引ボタンからいつでも）
      ========================================================================== */
-  const TUTORIAL_KEY = "oumagatoki-tutorial-seen";
-
   function tutorialSteps() {
     const place = isMobileLayout
       ? "下の手札をタップして選び、置きたいお座敷をタップします。横に滑らすと、ほかの誘魅が見えます。合わなければ「外す」か「戻す」でやり直せます。"
@@ -2051,25 +2476,18 @@
       {
         label: "肆",
         title: "評判と雅、五夜の結末",
-        body: "評判は3、雅は4から始まり、どちらも最大は5です。どちらかが0になると帳場は閉じ、悪い結末になります。五夜を終え、評判と雅の合計が8以上なら極上の夜、8未満ならいつもの夜です。"
+        body: "評判は3、雅は4から始まり、どちらも最大は5です。どちらかが0になると帳場は閉じ、悪い結末になります。五夜を終え、評判と雅の合計が8以上なら極上の夜、8未満ならいつもの夜です。どちらの完遂でも、誘魅を招く権利を1つ得ます。悪い結末では得られません。"
       }
     ];
   }
 
   function readTutorialSeen() {
-    try {
-      return window.localStorage.getItem(TUTORIAL_KEY) === "1";
-    } catch (err) {
-      return false;
-    }
+    return Boolean(playerSave.tutorialSeen);
   }
 
   function writeTutorialSeen() {
-    try {
-      window.localStorage.setItem(TUTORIAL_KEY, "1");
-    } catch (err) {
-      /* プライベートモードなどでは記憶できない。その回だけ案内する */
-    }
+    playerSave.tutorialSeen = true;
+    persistSave();
   }
 
   let tutorialIndex = 0;
@@ -2234,6 +2652,464 @@
   }
 
   /* ==========================================================================
+     山札編集・ガチャ・セーブの書き出し
+     ========================================================================== */
+  let deckDraft = [];
+  let lastPull = null;
+  let gachaReturnTo = "title";
+  let collectionNodes = null;
+
+  function statLine(cast) {
+    return ["talk", "dance", "party"]
+      .map((key) => {
+        const meta = DATA.statsMeta[key];
+        return `${meta.icon}${meta.name}${cast.stats[key]}`;
+      })
+      .join(" ");
+  }
+
+  function miniPortraitHTML(cast) {
+    const img = buildCardImageHTML(cast.imagePath, cast.fullName);
+    const fallbackName = (cast.imagePath || "").trim()
+      ? ""
+      : `<span class="cast-portrait-fallback-name">${escapeHtml(cast.name)}</span>`;
+    return `
+      <div class="mini-portrait" style="background: radial-gradient(circle at 50% 40%, ${cast.accentColor}88, #0d0c12 80%)">
+        ${img}
+        <span class="mini-portrait-kanji">${escapeHtml(cast.kanjiWatermark)}</span>
+        ${fallbackName}
+      </div>
+    `;
+  }
+
+  function returnToTitle() {
+    abortPendingFlow();
+    dom.endingModal?.classList.add("hidden");
+    dom.resultModal?.classList.add("hidden");
+    dom.cutinOverlay?.classList.add("hidden");
+    dom.helpModal?.classList.add("hidden");
+    dom.introScreen?.classList.add("hidden");
+    collectionNodes?.deck.classList.add("hidden");
+    collectionNodes?.gacha.classList.add("hidden");
+    dom.titleScreen?.classList.remove("hidden");
+    document.documentElement.classList.remove("is-in-play");
+    document.body.classList.remove("is-in-play");
+    setBgmVolumeSmooth(BGM_VOLUME_TITLE, 400);
+    refreshCollectionChrome();
+  }
+
+  function refreshCollectionChrome() {
+    if (!dom.btnTitleGacha) return;
+    const pulls = playerSave.gachaPulls || 0;
+    dom.btnTitleGacha.textContent = pulls > 0 ? `🔔 誘魅を招く（${pulls}）` : "🔔 誘魅を招く";
+  }
+
+  function validateDraft(draft) {
+    const filled = draft.filter(Boolean);
+    const counts = countsIn(filled);
+    const messages = [];
+    if (filled.length !== DECK_SIZE) {
+      messages.push(`山札はちょうど${DECK_SIZE}名にしてから保存できます（いま ${filled.length} 名）。`);
+    }
+    Object.entries(counts).forEach(([id, count]) => {
+      const owned = playerSave.owned[id] || 0;
+      if (count > owned) {
+        const cast = castById(id);
+        messages.push(`${cast ? cast.fullName : id} は所持 ${owned} 枚までです。`);
+      }
+    });
+    return { ok: messages.length === 0 && filled.length === DECK_SIZE, filled, messages };
+  }
+
+  function renderDeckEditor() {
+    if (!collectionNodes) return;
+    const counts = countsIn(deckDraft);
+    collectionNodes.slots.innerHTML = deckDraft
+      .map((id, index) => {
+        if (!id) {
+          return `<button type="button" class="deck-slot deck-slot-empty" disabled>空</button>`;
+        }
+        const cast = castById(id);
+        if (!cast) {
+          return `<button type="button" class="deck-slot" data-remove-slot="${index}">不明</button>`;
+        }
+        return `
+          <button type="button" class="deck-slot" data-remove-slot="${index}" title="${escapeHtml(cast.fullName)} を外す">
+            <span class="deck-slot-kanji">${escapeHtml(cast.kanjiWatermark)}</span>
+            <span class="deck-slot-name">${escapeHtml(cast.name)}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    const ownedCards = DATA.casts.filter((cast) => (playerSave.owned[cast.id] || 0) > 0);
+    const locked = gachaCasts().filter((cast) => (playerSave.owned[cast.id] || 0) <= 0);
+    const cardsHTML = ownedCards
+      .map((cast) => {
+        const owned = playerSave.owned[cast.id] || 0;
+        const inDeck = counts[cast.id] || 0;
+        const canAdd = inDeck < owned && deckDraft.some((slot) => !slot);
+        const canRemove = inDeck > 0;
+        return `
+          <article class="owned-card">
+            ${miniPortraitHTML(cast)}
+            <div class="owned-card-body">
+              <h3 class="owned-card-name">${escapeHtml(cast.fullName)}</h3>
+              <p class="owned-card-stats">${escapeHtml(statLine(cast))}</p>
+              <p class="owned-card-trait"><strong>【${escapeHtml(cast.traitName)}】</strong> ${escapeHtml(cast.traitDesc)}</p>
+              <p class="owned-card-count">所持 ${owned} 枚 ／ 山札 ${inDeck} 枚</p>
+            </div>
+            <div class="owned-card-actions">
+              <button type="button" class="btn-secondary" data-add-cast="${escapeHtml(cast.id)}" ${canAdd ? "" : "disabled"}>加える</button>
+              <button type="button" class="btn-secondary" data-remove-cast="${escapeHtml(cast.id)}" ${canRemove ? "" : "disabled"}>外す</button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+    const lockedHTML = locked
+      .map(
+        (cast) => `
+          <article class="owned-card owned-card-locked">
+            ${miniPortraitHTML(cast)}
+            <div class="owned-card-body">
+              <h3 class="owned-card-name">${escapeHtml(cast.fullName)}</h3>
+              <p class="owned-card-stats">${escapeHtml(statLine(cast))}</p>
+              <p class="owned-card-trait">未所持。五夜を守り抜くと、誘魅を招く画面で出ることがあります。</p>
+            </div>
+          </article>
+        `
+      )
+      .join("");
+    collectionNodes.owned.innerHTML = cardsHTML + lockedHTML;
+
+    const check = validateDraft(deckDraft);
+    collectionNodes.validation.textContent = check.ok
+      ? "10名そろっています。この山札を保存できます。"
+      : check.messages.join("");
+    collectionNodes.validation.classList.toggle("is-ok", check.ok);
+    collectionNodes.save.disabled = !check.ok;
+  }
+
+  function renderGachaScreen() {
+    if (!collectionNodes) return;
+    const pulls = playerSave.gachaPulls || 0;
+    const rates = currentGachaRates();
+    const duplicateMode = rates.some((row) => row.duplicateMode);
+    collectionNodes.gachaLead.textContent = duplicateMode
+      ? "招ける女中は全員所持済みです。次は同じ確率で控え（所持+1）が出ます。控えの枚数まで、山札に重ねられます。"
+      : "まだ所持していない女中だけが、表示の確率で出ます。所持済みは、未所持がそろうまで出ません。";
+    collectionNodes.pullCount.textContent = `招く権利：${pulls} 回 ／ 守り抜いた夜：${playerSave.clearCount || 0}`;
+    collectionNodes.rates.innerHTML = rates
+      .map((row) => {
+        const cast = castById(row.id);
+        const owned = playerSave.owned[row.id] || 0;
+        const ownedLabel = owned > 0 ? `所持 ${owned}` : "未所持";
+        return `
+          <li class="gacha-rate-row">
+            <span class="gacha-rate-name">${escapeHtml(cast ? cast.fullName : row.id)}</span>
+            <span class="gacha-rate-owned">${ownedLabel}</span>
+            <span class="gacha-rate-pct">${formatRate(row.rate)}</span>
+          </li>
+        `;
+      })
+      .join("");
+    collectionNodes.pull.disabled = pulls <= 0;
+    collectionNodes.pull.textContent = pulls > 0 ? "🔔 女中を招く" : "🔔 権利がありません";
+    if (!lastPull) {
+      collectionNodes.result.innerHTML = pulls > 0
+        ? `<p class="gacha-result-empty">権利を1つ使って、女中を1名招きます。</p>`
+        : `<p class="gacha-result-empty">五夜を、評判と雅が残ったまま終えると権利を1つ得ます。悪い結末では得られません。</p>`;
+      return;
+    }
+    const cast = castById(lastPull.castId);
+    if (!cast) return;
+    const headline = lastPull.isDuplicate
+      ? `控えが届きました（所持 ${lastPull.copies} 枚）`
+      : "初めての出仕です";
+    collectionNodes.result.innerHTML = `
+      <article class="gacha-result-card">
+        ${miniPortraitHTML(cast)}
+        <div>
+          <p class="gacha-result-kicker">${escapeHtml(headline)}</p>
+          <h3 class="owned-card-name">${escapeHtml(cast.fullName)}</h3>
+          <p class="owned-card-stats">${escapeHtml(statLine(cast))}</p>
+          <p class="owned-card-trait"><strong>【${escapeHtml(cast.traitName)}】</strong> ${escapeHtml(cast.traitDesc)}</p>
+        </div>
+      </article>
+    `;
+  }
+
+  function setTransferStatus(message) {
+    if (collectionNodes) collectionNodes.transferStatus.textContent = message;
+  }
+
+  function ensureCollectionScreens() {
+    if (collectionNodes) return collectionNodes;
+    const deck = document.createElement("section");
+    deck.id = "deck-screen";
+    deck.className = "screen-overlay collection-screen hidden";
+    deck.setAttribute("role", "dialog");
+    deck.setAttribute("aria-modal", "true");
+    deck.setAttribute("aria-label", "山札を組む");
+    deck.innerHTML = `
+      <div class="collection-card">
+        <header class="collection-header">
+          <p class="modal-subtitle">― 帳場の山札 ―</p>
+          <h2 class="modal-title">山札を組む</h2>
+          <p class="collection-lead">所持している誘魅から、ちょうど10名の山札を組みます。同じ誘魅は、所持している枚数まで重ねられます。初期の女中は各1枚です。ガチャで同じ女中が重なると所持が1枚増え、その枚数まで山札へ入れられます。</p>
+        </header>
+        <div class="deck-slots" id="deck-slots"></div>
+        <p id="deck-validation" class="deck-validation" role="status"></p>
+        <div class="collection-actions">
+          <button type="button" class="btn-primary" id="btn-deck-save">この山札で保存</button>
+          <button type="button" class="btn-secondary" id="btn-deck-reset">初期の山札</button>
+          <button type="button" class="btn-secondary" id="btn-deck-back">タイトルへ戻る</button>
+        </div>
+        <h3 class="collection-subhead">所持している誘魅</h3>
+        <div id="owned-list" class="owned-list"></div>
+        <section class="save-transfer" aria-label="セーブの控え">
+          <h3 class="collection-subhead">セーブの控え</h3>
+          <p class="collection-lead">遊んだ記録は、このブラウザの中に JSON 一つで残します。Safari などは保存領域を消すことがあるので、書き出して控えてください。</p>
+          <div class="collection-actions">
+            <button type="button" class="btn-secondary" id="btn-save-copy">JSONを表示してコピー</button>
+            <button type="button" class="btn-secondary" id="btn-save-download">ファイルで書き出す</button>
+          </div>
+          <textarea id="save-import-text" class="save-import-text" rows="5" spellcheck="false" placeholder="ここにセーブの JSON を貼り付け"></textarea>
+          <div class="collection-actions">
+            <button type="button" class="btn-secondary" id="btn-save-import-text">貼り付けた JSON を読み込む</button>
+            <label class="btn-secondary file-label" for="save-import-file">ファイルを読み込む
+              <input type="file" id="save-import-file" accept="application/json,.json">
+            </label>
+          </div>
+          <p id="save-transfer-status" class="deck-validation" role="status"></p>
+        </section>
+      </div>
+    `;
+
+    const gacha = document.createElement("section");
+    gacha.id = "gacha-screen";
+    gacha.className = "screen-overlay collection-screen hidden";
+    gacha.setAttribute("role", "dialog");
+    gacha.setAttribute("aria-modal", "true");
+    gacha.setAttribute("aria-label", "誘魅を招く");
+    gacha.innerHTML = `
+      <div class="collection-card gacha-card">
+        <header class="collection-header">
+          <p class="modal-subtitle">― 狭間より招く ―</p>
+          <h2 class="modal-title">誘魅を招く</h2>
+          <p class="collection-lead" id="gacha-lead"></p>
+          <p class="gacha-pull-count" id="gacha-pull-count"></p>
+        </header>
+        <ul class="gacha-rates" id="gacha-rates" aria-label="いまの排出率"></ul>
+        <p class="collection-lead">表示はいま引いたときの確率です。重みは銀・あんのん・紫苑が各1です。未所持がいるあいだは未所持だけで割り、三人とも所持したあとは各33.3%前後で控えが出ます。</p>
+        <div id="gacha-result" class="gacha-result" aria-live="polite"></div>
+        <div class="collection-actions">
+          <button type="button" class="btn-primary" id="btn-gacha-pull">🔔 女中を招く</button>
+          <button type="button" class="btn-secondary" id="btn-gacha-back">戻る</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(deck);
+    document.body.appendChild(gacha);
+
+    collectionNodes = {
+      deck,
+      gacha,
+      slots: deck.querySelector("#deck-slots"),
+      owned: deck.querySelector("#owned-list"),
+      validation: deck.querySelector("#deck-validation"),
+      save: deck.querySelector("#btn-deck-save"),
+      transferStatus: deck.querySelector("#save-transfer-status"),
+      importText: deck.querySelector("#save-import-text"),
+      gachaLead: gacha.querySelector("#gacha-lead"),
+      pullCount: gacha.querySelector("#gacha-pull-count"),
+      rates: gacha.querySelector("#gacha-rates"),
+      result: gacha.querySelector("#gacha-result"),
+      pull: gacha.querySelector("#btn-gacha-pull")
+    };
+
+    deck.addEventListener("click", (event) => {
+      const addBtn = event.target.closest("[data-add-cast]");
+      if (addBtn && !addBtn.disabled) {
+        const id = addBtn.getAttribute("data-add-cast");
+        const counts = countsIn(deckDraft);
+        if ((counts[id] || 0) >= (playerSave.owned[id] || 0)) return;
+        const hole = deckDraft.findIndex((slot) => !slot);
+        if (hole === -1) {
+          collectionNodes.validation.textContent = "空いている席がありません。山札の名札を押すか「外す」で一人外してください。";
+          collectionNodes.validation.classList.remove("is-ok");
+          return;
+        }
+        deckDraft[hole] = id;
+        renderDeckEditor();
+        return;
+      }
+      const removeCast = event.target.closest("[data-remove-cast]");
+      if (removeCast && !removeCast.disabled) {
+        const id = removeCast.getAttribute("data-remove-cast");
+        for (let i = deckDraft.length - 1; i >= 0; i--) {
+          if (deckDraft[i] === id) {
+            deckDraft[i] = null;
+            break;
+          }
+        }
+        renderDeckEditor();
+        return;
+      }
+      const removeSlot = event.target.closest("[data-remove-slot]");
+      if (removeSlot) {
+        const index = Number(removeSlot.getAttribute("data-remove-slot"));
+        if (Number.isInteger(index) && deckDraft[index]) {
+          deckDraft[index] = null;
+          renderDeckEditor();
+        }
+      }
+    });
+
+    deck.querySelector("#btn-deck-save").addEventListener("click", () => {
+      const check = validateDraft(deckDraft);
+      if (!check.ok) {
+        renderDeckEditor();
+        return;
+      }
+      playerSave.deck = check.filled.slice();
+      const stored = persistSave();
+      rebuildSessionDeck();
+      setTransferStatus(stored ? "山札を保存しました。" : "このブラウザには保存できませんでした。書き出して控えてください。");
+      renderDeckEditor();
+    });
+
+    deck.querySelector("#btn-deck-reset").addEventListener("click", () => {
+      deckDraft = defaultDeck().slice();
+      renderDeckEditor();
+      setTransferStatus("初期の10名に戻しました。保存するまでプレイには反映されません。");
+    });
+
+    deck.querySelector("#btn-deck-back").addEventListener("click", () => {
+      deck.classList.add("hidden");
+    });
+
+    deck.querySelector("#btn-save-copy").addEventListener("click", async () => {
+      const text = exportSaveText();
+      collectionNodes.importText.value = text;
+      try {
+        await navigator.clipboard.writeText(text);
+        setTransferStatus("JSONをコピーしました。下の欄にも出しています。");
+      } catch (err) {
+        collectionNodes.importText.focus();
+        collectionNodes.importText.select();
+        setTransferStatus("コピーは端末に拒否されました。下の欄を選択してコピーしてください。");
+      }
+    });
+
+    deck.querySelector("#btn-save-download").addEventListener("click", () => {
+      const text = exportSaveText();
+      collectionNodes.importText.value = text;
+      const blob = new Blob([text], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "oumagatoki-save.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setTransferStatus("oumagatoki-save.json を書き出しました。下の欄にも同じ JSON を出しています。");
+    });
+
+    deck.querySelector("#btn-save-import-text").addEventListener("click", () => {
+      setTransferStatus(applyImportedSave(collectionNodes.importText.value));
+    });
+
+    deck.querySelector("#save-import-file").addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        setTransferStatus(applyImportedSave(String(reader.result || "")));
+      };
+      reader.onerror = () => {
+        setTransferStatus("ファイルを読めませんでした。");
+      };
+      reader.readAsText(file);
+    });
+
+    gacha.querySelector("#btn-gacha-pull").addEventListener("click", () => {
+      const pulled = pullGachaOnce();
+      if (!pulled) {
+        renderGachaScreen();
+        return;
+      }
+      lastPull = pulled;
+      renderGachaScreen();
+      refreshCollectionChrome();
+      if (dom.btnEndingGacha && !dom.btnEndingGacha.classList.contains("is-hidden")) {
+        dom.btnEndingGacha.textContent = `🔔 誘魅を招く（${playerSave.gachaPulls}）`;
+      }
+    });
+
+    gacha.querySelector("#btn-gacha-back").addEventListener("click", () => {
+      gacha.classList.add("hidden");
+      refreshCollectionChrome();
+    });
+
+    return collectionNodes;
+  }
+
+  function applyImportedSave(text) {
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch (err) {
+      return "JSONとして読めませんでした。控えの中身を確認してください。";
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return "セーブの形が違います。オブジェクトの JSON を貼ってください。";
+    }
+    playerSave = migrateSave(parsed);
+    if (!playerSave.tutorialSeen && readLegacyTutorial()) {
+      playerSave.tutorialSeen = true;
+    }
+    const stored = persistSave();
+    rebuildSessionDeck();
+    deckDraft = playerSave.deck.slice();
+    while (deckDraft.length < DECK_SIZE) deckDraft.push(null);
+    lastPull = null;
+    refreshCollectionChrome();
+    renderDeckEditor();
+    renderGachaScreen();
+    if (!stored) return "読み込みましたが、このブラウザには保存できませんでした。";
+    return "セーブを読み込みました。山札は10名、初期の女中は1枚を下回らないよう整えています。";
+  }
+
+  function openDeckScreen() {
+    ensureCollectionScreens();
+    deckDraft = playerSave.deck.slice();
+    while (deckDraft.length < DECK_SIZE) deckDraft.push(null);
+    deckDraft = deckDraft.slice(0, DECK_SIZE);
+    renderDeckEditor();
+    collectionNodes.deck.classList.remove("hidden");
+    collectionNodes.deck.scrollTop = 0;
+    const card = collectionNodes.deck.querySelector(".collection-card");
+    if (card) card.scrollTop = 0;
+  }
+
+  function openGacha(returnTo) {
+    gachaReturnTo = returnTo === "ending" ? "ending" : "title";
+    lastPull = null;
+    ensureCollectionScreens();
+    const back = collectionNodes.gacha.querySelector("#btn-gacha-back");
+    if (back) back.textContent = gachaReturnTo === "ending" ? "帳場日報へ戻る" : "タイトルへ戻る";
+    renderGachaScreen();
+    collectionNodes.gacha.classList.remove("hidden");
+    collectionNodes.gacha.scrollTop = 0;
+    const card = collectionNodes.gacha.querySelector(".collection-card");
+    if (card) card.scrollTop = 0;
+  }
+
+  /* ==========================================================================
      イベントリスナー登録＆起動
      ========================================================================== */
   if (dom.btnBellRedraw) {
@@ -2271,6 +3147,19 @@
   }
 
   // タイトル画面 → 遊び方説明画面 → ゲーム本編開始の画面遷移
+  if (dom.btnTitleDeck) {
+    dom.btnTitleDeck.addEventListener("click", openDeckScreen);
+  }
+  if (dom.btnTitleGacha) {
+    dom.btnTitleGacha.addEventListener("click", () => openGacha("title"));
+  }
+  if (dom.btnEndingGacha) {
+    dom.btnEndingGacha.addEventListener("click", () => openGacha("ending"));
+  }
+  if (dom.btnEndingTitle) {
+    dom.btnEndingTitle.addEventListener("click", returnToTitle);
+  }
+
   if (dom.btnTitleStart) {
     dom.btnTitleStart.addEventListener("click", () => {
       dom.titleScreen.classList.add("hidden");
@@ -2351,6 +3240,8 @@
     true
   );
 
+  ensureCollectionScreens();
+  refreshCollectionChrome();
   bindVisualViewportHeight();
   bindHandAxisLock();
   initBackgroundParticles();

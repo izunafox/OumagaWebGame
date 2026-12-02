@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Serif+JP:wght@300;400;700&family=Shippori+Mincho:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="mobile.css?v=20261130_2">
+  <link rel="stylesheet" href="mobile.css?v=20261202_1">
 </head>
 <body>
   <!-- BGMオーディオ要素（再生開始まで読み込まない。タイトルでの自動再生と、ブロック時の初回操作アンロックは従来どおり） -->
@@ -91,6 +91,12 @@
         <button id="btn-title-start" class="btn-primary btn-title-large" type="button">
           🏮 暖簾をくぐる（手引書へ）
         </button>
+        <button id="btn-title-deck" class="btn-secondary btn-title-sub" type="button">
+          🎴 山札を組む
+        </button>
+        <button id="btn-title-gacha" class="btn-secondary btn-title-sub" type="button">
+          🔔 誘魅を招く
+        </button>
         <a id="btn-title-world" class="btn-secondary btn-title-sub" href="https://oumagatoki.pages.dev/#top" target="_blank" rel="noopener noreferrer">
           📜 世界観（公式サイトへ）
         </a>
@@ -129,7 +135,7 @@
           <div class="intro-step-num">参</div>
           <h3>山札10名から毎夜5枚ドロー＆呼び鈴</h3>
           <p>
-            全10名の山札から毎夜<strong>5名</strong>が手札に配られます。1夜1回<strong>「🔔 呼び鈴（雅-1）」</strong>で未配置の手札を引き直せます。
+            所持から組んだ山札<strong>10名</strong>から毎夜<strong>5名</strong>。1夜1回<strong>「🔔 呼び鈴（雅-1）」</strong>で引き直せます。五夜を守り抜くと女中を招く権利が1つ。
           </p>
         </div>
 
@@ -351,8 +357,15 @@
         </section>
 
         <footer class="ending-actions">
+          <p id="ending-gacha-note" class="ending-gacha-note"></p>
+          <button id="btn-ending-gacha" class="btn-secondary btn-ending-gacha is-hidden" type="button">
+            🔔 誘魅を招く
+          </button>
           <button id="btn-ending-retry" class="btn-primary btn-ending-retry" type="button">
             🏮 もう一度帳場に立つ
+          </button>
+          <button id="btn-ending-title" class="btn-secondary btn-ending-title" type="button">
+            タイトルへ戻る
           </button>
           <button id="btn-ending-share" class="btn-x-share" type="button">
             <span class="x-logo" aria-hidden="true">𝕏</span> 結果をXで呟く
@@ -381,7 +394,8 @@
           ・<strong>月下香</strong>：成功時評判+1 ／ <strong>るちゃ！</strong>：成功時雅+1 ／ <strong>玉藻</strong>：失敗ペナルティ1軽減<br>
           ・<strong>にゃる</strong>：座敷ボーナスを+3にする<br>
           ・<strong>らぼ（話4）</strong>：他座敷の話術+1＆成功時に3以下の評判か雅を+1回復<br>
-          ・<strong>四葩（2/2/2）</strong>：どの座敷でも全能力3として対応</li>
+          ・<strong>四葩（2/2/2）</strong>：どの座敷でも全能力3として対応<br>
+          ・招きの女中：<strong>銀</strong>（神4・ちょうど成功で雅+1）／<strong>あんのん</strong>（失敗時に評判を1軽減）／<strong>紫苑</strong>（舞台と宴席でもう一方+1）</li>
         </ul>
       </div>
       <div class="modal-actions">
@@ -397,7 +411,7 @@
     <button id="btn-debug-bad" class="btn-debug-end" type="button" data-debug-ending="bad">[Bad]</button>
   </div>
 
-  <script src="data.js?v=20261201_1"></script>
-  <script src="app.js?v=20261130_3"></script>
+  <script src="data.js?v=20261202_1"></script>
+  <script src="app.js?v=20261202_1"></script>
 </body>
 </html>
