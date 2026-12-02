@@ -113,7 +113,7 @@ window.GAME_DATA = {
       affinityCastId: "cast_naraku", // 女中・ならく配置でさらに+1
       affinityBonusValue: 1,
       description: "紅き彼岸花と常世の満月を望む開放的な宴会場。奏楽と座興で迷い人の魂に熱気を灯す。",
-      bonusText: "座敷効果：🍶【座興】+1（ならく:+2 / にゃる:+3）"
+      bonusText: "座敷効果：🍶【座興】+1（にゃる:+3）"
     }
   ],
 
@@ -144,7 +144,7 @@ window.GAME_DATA = {
       },
       passiveType: "deploy_cost_spirit",
       traitName: "女将の威光",
-      traitDesc: "配置時に『雅』を1消費（解除で返却）。使用後2夜は疲労で全能力-2",
+      traitDesc: "配置時に『雅』を1消費（解除で返却／雅1以下は配置不可）。使用後2夜は疲労で全能力-2",
       easyTraitDesc: "配置時に『雅』を1消費する（解除で返却／雅1以下は配置不可）",
       cooldownTurns: 0,
       quote: "「彼岸旅館『逢曲時』へようこそ。迷いし貴方の魂を浄化する神楽、どうぞ見惚れて無事に現世へお還りなさいませ」",
