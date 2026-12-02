@@ -442,7 +442,7 @@
   // （ページを開き直せば、ファイルが追加されていれば普通に読み込まれる）
   const failedImageSrcs = new Set();
   const MAX_LOG_ENTRIES = 40;
-  const DIFFICULTY_KEY = "oumagatoki-difficulty";
+  const DIFFICULTY_KEY = isPreviewLocation ? "oumagatoki-difficulty-preview" : "oumagatoki-difficulty";
 
   function readSavedDifficulty() {
     try {
@@ -1068,7 +1068,7 @@
     const isLaboInOtherRoom = Object.entries(state.roomState).some(([rId, rSt]) => {
       if (rId === room.id || !rSt?.assignedCastId) return false;
       const otherCast = castFromInstance(rSt.assignedCastId);
-      return otherCast?.passiveType === "veteran_maid";
+      return otherCast && getCastPassiveType(otherCast) === "veteran_maid";
     });
     let laboSupportUsed = false;
     let echoNote = "";
@@ -1174,15 +1174,15 @@
 
     if (cast) {
       if (isSuccess) {
-        if (cast.passiveType === "bonus_reputation_on_success") {
+        if (passiveType === "bonus_reputation_on_success") {
           const addRep = cast.passiveValue || 1;
           deltaRep += addRep;
           passiveNotes.push(`${cast.name}効果：評判+${addRep}`);
-        } else if (cast.passiveType === "bonus_spirit_on_success") {
+        } else if (passiveType === "bonus_spirit_on_success") {
           const addSpi = cast.passiveValue || 1;
           deltaSpi += addSpi;
           passiveNotes.push(`${cast.name}効果：雅+${addSpi}`);
-        } else if (cast.passiveType === "veteran_maid") {
+        } else if (passiveType === "veteran_maid") {
           // 女中・らぼ【古参の目配り】：成功時、3以下の『評判』か『雅』のうち低い方を+1回復
           const addVal = cast.passiveValue || 1;
           if (repNow <= 3 || spiNow <= 3) {
@@ -1194,7 +1194,7 @@
               passiveNotes.push(`${cast.name}効果：雅+${addVal}`);
             }
           }
-        } else if (cast.passiveType === "exact_clear_spirit") {
+        } else if (passiveType === "exact_clear_spirit") {
           // 女中・銀【銀鏡の見立て】：要求をすべてちょうど満たした成功でのみ雅+1
           const exact = checks.every((chk) => chk.totalVal === chk.reqVal);
           if (exact) {
@@ -1211,7 +1211,7 @@
           deltaRep -= 1;
           passiveNotes.push(`${cast.name}反動：宴席失敗で評判-1`);
         }
-        if (cast.passiveType === "reduce_penalty_on_fail") {
+        if (passiveType === "reduce_penalty_on_fail") {
           const reduceVal = cast.passiveValue || 1;
           let reduced = false;
           if (deltaRep < 0) {
@@ -1225,7 +1225,7 @@
           if (reduced) {
             passiveNotes.push(`${cast.name}効果：ペナルティ-${reduceVal}軽減`);
           }
-        } else if (cast.passiveType === "reduce_reputation_penalty") {
+        } else if (passiveType === "reduce_reputation_penalty") {
           // 女中・あんのん【安穏の茶】：評判のペナルティだけを1軽減する
           const reduceVal = cast.passiveValue || 1;
           if (deltaRep < 0) {
@@ -2599,7 +2599,7 @@
       {
         label: "参",
         title: "呼び鈴は一夜に一度",
-        body: "手札が合わない夜は、雅を1つ払って、まだ置いていない手札だけを山札から引き直せます。同じ夜にもう一度は鳴らせません。雅が1以下のときは使えません。女将・常世を置くときも雅を1使います（外せば戻ります）。"
+        body: "手札が合わない夜は、雅を1つ払って、まだ置いていない手札だけを山札から引き直せます。同じ夜にもう一度は鳴らせません。雅が1以下のときは使えません。女将・常世を置くときも雅を1使います（外せば戻ります。雅が1以下のときは置けません）。標準では使ったあと2夜、疲労で全能力-2です。易しいでは疲労がありません。"
       },
       {
         label: "肆",
@@ -2788,11 +2788,10 @@
   let collectionNodes = null;
 
   function statLine(cast) {
-    const base = getCastBaseStats(cast);
     return ["talk", "dance", "party"]
       .map((key) => {
         const meta = DATA.statsMeta[key];
-        return `${meta.icon}${meta.name}${base[key]}`;
+        return `${meta.icon}${meta.name}${cast.stats[key]}`;
       })
       .join(" ");
   }
@@ -2891,7 +2890,7 @@
             <div class="owned-card-body">
               <h3 class="owned-card-name">${escapeHtml(cast.fullName)}</h3>
               <p class="owned-card-stats">${escapeHtml(statLine(cast))}</p>
-              <p class="owned-card-trait"><strong>【${escapeHtml(cast.traitName)}】</strong> ${escapeHtml(getCastTraitDesc(cast))}</p>
+              <p class="owned-card-trait"><strong>【${escapeHtml(cast.traitName)}】</strong> ${escapeHtml(cast.traitDesc)}</p>
               <p class="owned-card-count">${escapeHtml(countLabel)}</p>
             </div>
             <div class="owned-card-actions">
@@ -2954,7 +2953,7 @@
         <div>
           <h3 class="owned-card-name">${escapeHtml(cast.fullName)}</h3>
           <p class="owned-card-stats">${escapeHtml(statLine(cast))}</p>
-          <p class="owned-card-trait"><strong>【${escapeHtml(cast.traitName)}】</strong> ${escapeHtml(getCastTraitDesc(cast))}</p>
+          <p class="owned-card-trait"><strong>【${escapeHtml(cast.traitName)}】</strong> ${escapeHtml(cast.traitDesc)}</p>
         </div>
       </article>
     `;
@@ -3456,13 +3455,11 @@
       kicker.textContent = "プレビュー ― 公開中の帳場録とはセーブが分かれています";
     }
   }
-  // 難易度選択ボタン
   document.querySelectorAll("[data-difficulty]").forEach((btn) => {
     btn.addEventListener("click", () => {
       setDifficulty(btn.dataset.difficulty);
     });
   });
-
   updateDifficultyUI();
   bindVisualViewportHeight();
   bindHandAxisLock();
