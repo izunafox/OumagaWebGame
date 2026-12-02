@@ -118,10 +118,12 @@
 
   /* ==========================================================================
      セーブ（localStorage に JSON 一つ）・山札・ガチャ
+     /preview/ で開いたときは公開サイトのセーブと鍵を分ける。
      ========================================================================== */
-  const SAVE_KEY = "oumagatoki-save";
+  const isPreviewLocation = /\/preview(\/|$)/.test(window.location.pathname);
+  const SAVE_KEY = isPreviewLocation ? "oumagatoki-save-preview" : "oumagatoki-save";
   const SAVE_VERSION = 2;
-  const TUTORIAL_KEY = "oumagatoki-tutorial-seen";
+  const TUTORIAL_KEY = isPreviewLocation ? "oumagatoki-tutorial-seen-preview" : "oumagatoki-tutorial-seen";
   const DECK_SIZE = DATA.config.deckSize || 10;
 
   function starterCasts() {
@@ -3212,6 +3214,13 @@
 
   ensureCollectionScreens();
   refreshCollectionChrome();
+  if (isPreviewLocation) {
+    document.title = `（プレビュー）${document.title}`;
+    const kicker = document.querySelector(".title-kicker");
+    if (kicker) {
+      kicker.textContent = "プレビュー ― 公開中の帳場録とはセーブが分かれています";
+    }
+  }
   bindVisualViewportHeight();
   bindHandAxisLock();
   initBackgroundParticles();
