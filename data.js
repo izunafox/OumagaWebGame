@@ -377,7 +377,7 @@ window.GAME_DATA = {
       gachaWeight: 1,
       stats: {
         talk: 2,
-        dance: 4,
+        dance: 3,
         party: 1
       },
       passiveType: "exact_clear_spirit",
@@ -892,7 +892,7 @@ window.GAME_DATA = {
           narration: "（仮）銀の寸分違わぬ神楽が貴人の魂を安定させ、黄泉平坂へと送り出した。"
         },
         vis_patron: {
-          castLine: "（仮）「大旦那さま。舞台の神楽を、要求の五にちょうど重ねます。それ以上でも、それ以下でもありません」",
+          castLine: "（仮）「大旦那さま。舞台の神楽を、過不足なく重ねてみます」",
           visitorLine: "（仮）「見事な見立てだ。この神楽で、未練の寸法がぴたりと消えたぞ」",
           narration: "（仮）銀鏡の見立てどおり大旦那の魂は鎮まり、八つ槌車の提灯に一礼して現世へ還った。"
         },

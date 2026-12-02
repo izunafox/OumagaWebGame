@@ -2977,6 +2977,19 @@ html, body {
   font-weight: 800;
 }
 
+.gacha-result-miss {
+  font-size: 1.45rem;
+  letter-spacing: 0.28em;
+  color: #d7c4a4;
+}
+
+.gacha-result-card.is-miss {
+  padding: 8px;
+  border: 1px dashed rgba(212, 175, 55, 0.55);
+  border-radius: 6px;
+  background: rgba(8, 8, 12, 0.45);
+}
+
 .gacha-result-empty {
   margin: 8px 0;
   color: #e4dcc8;

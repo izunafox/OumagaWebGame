@@ -120,7 +120,7 @@
      セーブ（localStorage に JSON 一つ）・山札・ガチャ
      ========================================================================== */
   const SAVE_KEY = "oumagatoki-save";
-  const SAVE_VERSION = 1;
+  const SAVE_VERSION = 2;
   const TUTORIAL_KEY = "oumagatoki-tutorial-seen";
   const DECK_SIZE = DATA.config.deckSize || 10;
 
@@ -196,17 +196,26 @@
         clearCount: src.clearCount,
         tutorialSeen: Boolean(src.tutorialSeen)
       };
+    },
+    function migrate1to2(data) {
+      const src = data && typeof data === "object" ? data : {};
+      return {
+        version: 2,
+        owned: src.owned,
+        deck: src.deck,
+        gachaPulls: src.gachaPulls,
+        clearCount: src.clearCount,
+        tutorialSeen: Boolean(src.tutorialSeen)
+      };
     }
   ];
 
   function limitDeckByOwned(deck, owned) {
-    const used = {};
+    const seen = new Set();
     const next = [];
     deck.forEach((id) => {
-      const cap = owned[id] || 0;
-      const have = used[id] || 0;
-      if (!castById(id) || have >= cap) return;
-      used[id] = have + 1;
+      if (!castById(id) || seen.has(id) || (owned[id] || 0) < 1) return;
+      seen.add(id);
       next.push(id);
     });
     return next;
@@ -215,16 +224,12 @@
   function fillDeck(deck, owned) {
     const next = deck.slice();
     if (next.length >= DECK_SIZE) return next.slice(0, DECK_SIZE);
+    const seen = new Set(next);
     const order = defaultDeck().concat(gachaCasts().map((cast) => cast.id));
-    const used = {};
-    next.forEach((id) => {
-      used[id] = (used[id] || 0) + 1;
-    });
     order.forEach((id) => {
-      while (next.length < DECK_SIZE && (used[id] || 0) < (owned[id] || 0)) {
-        used[id] = (used[id] || 0) + 1;
-        next.push(id);
-      }
+      if (next.length >= DECK_SIZE || seen.has(id) || (owned[id] || 0) < 1) return;
+      seen.add(id);
+      next.push(id);
     });
     return next;
   }
@@ -232,7 +237,8 @@
   /**
    * 壊れた・欠けたセーブを、遊べる形に直す。
    * 所持が一つも読めなければ初期帳場へ戻す（ガチャ回数・クリア回数・手引フラグは残す）。
-   * 初期の女中は1枚を下回らない。山札は所持枚数の範囲でちょうど10名に揃える。
+   * 初期の女中は1枚を下回らない。山札は所持者から重複なしでちょうど10名に揃える。
+   * 同じ誘魅が山札に複数いたセーブは、1名にまとめて欠けた席を所持者で埋める。
    */
   function sanitizeSave(input) {
     const defaults = defaultSave();
@@ -342,23 +348,16 @@
   }
 
   /**
-   * いまの所持に対する実際の排出率。
-   * 未所持が残っているあいだは未所持だけが対象。全員所持後は同じ重みで控え（重複）になる。
+   * 排出率は所持に関係なく常に等分。銀・あんのん・紫苑が各1/3。
+   * 所持済みが出ても山札には入らず、結果はハズレになる。
    */
   function currentGachaRates() {
     const table = gachaTable();
-    const unowned = table.filter((row) => (playerSave.owned[row.id] || 0) <= 0);
-    const source = unowned.length > 0 ? unowned : table;
-    const total = source.reduce((sum, row) => sum + row.weight, 0) || 1;
-    const duplicateMode = unowned.length === 0;
-    return table.map((row) => {
-      const active = source.find((item) => item.id === row.id);
-      return {
-        id: row.id,
-        rate: active ? active.weight / total : 0,
-        duplicateMode
-      };
-    });
+    const total = table.reduce((sum, row) => sum + row.weight, 0) || 1;
+    return table.map((row) => ({
+      id: row.id,
+      rate: row.weight / total
+    }));
   }
 
   function pullGachaOnce() {
@@ -407,15 +406,14 @@
   }
 
   function deckInstancesFrom(ids) {
-    const seen = {};
-    return ids.map((castId) => {
-      seen[castId] = (seen[castId] || 0) + 1;
-      const n = seen[castId];
-      return {
-        castId,
-        instanceId: n === 1 ? castId : `${castId}#${n}`
-      };
+    const seen = new Set();
+    const unique = [];
+    ids.forEach((castId) => {
+      if (!castId || seen.has(castId)) return;
+      seen.add(castId);
+      unique.push(castId);
     });
+    return unique.map((castId) => ({ castId, instanceId: castId }));
   }
 
   function rebuildSessionDeck() {
@@ -424,8 +422,7 @@
 
   function castFromInstance(instanceId) {
     const inst = (state.deckInstances || []).find((item) => item.instanceId === instanceId);
-    const castId = inst ? inst.castId : String(instanceId || "").split("#")[0];
-    return castById(castId);
+    return castById(inst ? inst.castId : instanceId);
   }
 
   function formatRate(rate) {
@@ -846,7 +843,7 @@
   }
 
   /**
-   * プレイヤーの山札（10名。控えの重複は別個体）から「1ターン休み」を除外し、手札をドローする
+   * プレイヤーの山札（10名。同じ誘魅は1名）から「1ターン休み」を除外し、手札をドローする
    */
   function livingInstances() {
     return (state.deckInstances || []).filter((inst) => (state.castCooldowns[inst.castId] || 0) <= 0);
@@ -2712,10 +2709,13 @@
       messages.push(`山札はちょうど${DECK_SIZE}名にしてから保存できます（いま ${filled.length} 名）。`);
     }
     Object.entries(counts).forEach(([id, count]) => {
-      const owned = playerSave.owned[id] || 0;
-      if (count > owned) {
-        const cast = castById(id);
-        messages.push(`${cast ? cast.fullName : id} は所持 ${owned} 枚までです。`);
+      const cast = castById(id);
+      const name = cast ? cast.fullName : id;
+      if ((playerSave.owned[id] || 0) < 1) {
+        messages.push(`${name} は所持していません。`);
+      }
+      if (count > 1) {
+        messages.push(`${name} は山札に1名までです。`);
       }
     });
     return { ok: messages.length === 0 && filled.length === DECK_SIZE, filled, messages };
@@ -2748,8 +2748,11 @@
       .map((cast) => {
         const owned = playerSave.owned[cast.id] || 0;
         const inDeck = counts[cast.id] || 0;
-        const canAdd = inDeck < owned && deckDraft.some((slot) => !slot);
+        const canAdd = inDeck < 1 && deckDraft.some((slot) => !slot);
         const canRemove = inDeck > 0;
+        const countLabel = owned > 1
+          ? `所持 ${owned}（山札は1名まで、いま ${inDeck} 名）`
+          : `所持 ${owned} ／ 山札 ${inDeck} 名`;
         return `
           <article class="owned-card">
             ${miniPortraitHTML(cast)}
@@ -2757,7 +2760,7 @@
               <h3 class="owned-card-name">${escapeHtml(cast.fullName)}</h3>
               <p class="owned-card-stats">${escapeHtml(statLine(cast))}</p>
               <p class="owned-card-trait"><strong>【${escapeHtml(cast.traitName)}】</strong> ${escapeHtml(cast.traitDesc)}</p>
-              <p class="owned-card-count">所持 ${owned} 枚 ／ 山札 ${inDeck} 枚</p>
+              <p class="owned-card-count">${escapeHtml(countLabel)}</p>
             </div>
             <div class="owned-card-actions">
               <button type="button" class="btn-secondary" data-add-cast="${escapeHtml(cast.id)}" ${canAdd ? "" : "disabled"}>加える</button>
@@ -2795,10 +2798,8 @@
     if (!collectionNodes) return;
     const pulls = playerSave.gachaPulls || 0;
     const rates = currentGachaRates();
-    const duplicateMode = rates.some((row) => row.duplicateMode);
-    collectionNodes.gachaLead.textContent = duplicateMode
-      ? "招ける女中は全員所持済みです。次は同じ確率で控え（所持+1）が出ます。控えの枚数まで、山札に重ねられます。"
-      : "まだ所持していない女中だけが、表示の確率で出ます。所持済みは、未所持がそろうまで出ません。";
+    collectionNodes.gachaLead.textContent =
+      "銀・あんのん・紫苑が、所持に関係なく各1/3で出ます。すでに所持している女中はハズレです。ハズレは記録に残りますが、山札には入りません。";
     collectionNodes.pullCount.textContent = `招く権利：${pulls} 回 ／ 守り抜いた夜：${playerSave.clearCount || 0}`;
     collectionNodes.rates.innerHTML = rates
       .map((row) => {
@@ -2824,15 +2825,17 @@
     }
     const cast = castById(lastPull.castId);
     if (!cast) return;
-    const headline = lastPull.isDuplicate
-      ? `控えが届きました（所持 ${lastPull.copies} 枚）`
-      : "初めての出仕です";
+    const headline = lastPull.isDuplicate ? "ハズレ" : "初めての出仕です";
+    const detail = lastPull.isDuplicate
+      ? `「${cast.fullName}」はすでに所持しています。山札には入りません（記録上の所持 ${lastPull.copies}）。`
+      : "山札を組むから、10名の中へ加えられます。";
     collectionNodes.result.innerHTML = `
-      <article class="gacha-result-card">
+      <article class="gacha-result-card${lastPull.isDuplicate ? " is-miss" : ""}">
         ${miniPortraitHTML(cast)}
         <div>
-          <p class="gacha-result-kicker">${escapeHtml(headline)}</p>
+          <p class="gacha-result-kicker${lastPull.isDuplicate ? " gacha-result-miss" : ""}">${escapeHtml(headline)}</p>
           <h3 class="owned-card-name">${escapeHtml(cast.fullName)}</h3>
+          <p class="owned-card-trait">${escapeHtml(detail)}</p>
           <p class="owned-card-stats">${escapeHtml(statLine(cast))}</p>
           <p class="owned-card-trait"><strong>【${escapeHtml(cast.traitName)}】</strong> ${escapeHtml(cast.traitDesc)}</p>
         </div>
@@ -2857,7 +2860,7 @@
         <header class="collection-header">
           <p class="modal-subtitle">― 帳場の山札 ―</p>
           <h2 class="modal-title">山札を組む</h2>
-          <p class="collection-lead">所持している誘魅から、ちょうど10名の山札を組みます。同じ誘魅は、所持している枚数まで重ねられます。初期の女中は各1枚です。ガチャで同じ女中が重なると所持が1枚増え、その枚数まで山札へ入れられます。</p>
+          <p class="collection-lead">所持している誘魅から、ちょうど10名の山札を組みます。同じ誘魅は1名までです。ガチャで同じ女中が重なってもハズレになり、山札にはもう1人入りません。</p>
         </header>
         <div class="deck-slots" id="deck-slots"></div>
         <p id="deck-validation" class="deck-validation" role="status"></p>
@@ -2902,7 +2905,7 @@
           <p class="gacha-pull-count" id="gacha-pull-count"></p>
         </header>
         <ul class="gacha-rates" id="gacha-rates" aria-label="いまの排出率"></ul>
-        <p class="collection-lead">表示はいま引いたときの確率です。重みは銀・あんのん・紫苑が各1です。未所持がいるあいだは未所持だけで割り、三人とも所持したあとは各33.3%前後で控えが出ます。</p>
+        <p class="collection-lead">確率は毎回同じです。銀・あんのん・紫苑が各1/3（表示は33.3%）です。所持していても、その確率のまま出ます。</p>
         <div id="gacha-result" class="gacha-result" aria-live="polite"></div>
         <div class="collection-actions">
           <button type="button" class="btn-primary" id="btn-gacha-pull">🔔 女中を招く</button>
@@ -2934,7 +2937,7 @@
       if (addBtn && !addBtn.disabled) {
         const id = addBtn.getAttribute("data-add-cast");
         const counts = countsIn(deckDraft);
-        if ((counts[id] || 0) >= (playerSave.owned[id] || 0)) return;
+        if ((counts[id] || 0) >= 1 || (playerSave.owned[id] || 0) < 1) return;
         const hole = deckDraft.findIndex((slot) => !slot);
         if (hole === -1) {
           collectionNodes.validation.textContent = "空いている席がありません。山札の名札を押すか「外す」で一人外してください。";

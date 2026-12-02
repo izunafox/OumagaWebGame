@@ -2257,6 +2257,18 @@ img, svg {
   font-size: 0.78rem;
 }
 
+.gacha-result-miss {
+  font-size: 1.25rem;
+  letter-spacing: 0.24em;
+  color: #d7c4a4;
+}
+
+.gacha-result-card.is-miss {
+  padding: 6px;
+  border: 1px dashed rgba(212, 175, 55, 0.55);
+  border-radius: 6px;
+}
+
 .gacha-result-empty {
   margin: 8px 0;
   color: #e4dcc8;
