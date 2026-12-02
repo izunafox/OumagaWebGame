@@ -425,12 +425,6 @@
     return castById(inst ? inst.castId : instanceId);
   }
 
-  function formatRate(rate) {
-    if (!rate || rate <= 0) return "0%";
-    const rounded = Math.round(rate * 1000) / 10;
-    return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
-  }
-
   loadSave();
   rebuildSessionDeck();
 
@@ -2797,24 +2791,7 @@
   function renderGachaScreen() {
     if (!collectionNodes) return;
     const pulls = playerSave.gachaPulls || 0;
-    const rates = currentGachaRates();
-    collectionNodes.gachaLead.textContent =
-      "銀・あんのん・紫苑が、所持に関係なく各1/3で出ます。重なった分は所持枚数として記録されます。山札に入れられるのは、同じ誘魅につき1名です。";
     collectionNodes.pullCount.textContent = `招く権利：${pulls} 回 ／ 守り抜いた夜：${playerSave.clearCount || 0}`;
-    collectionNodes.rates.innerHTML = rates
-      .map((row) => {
-        const cast = castById(row.id);
-        const owned = playerSave.owned[row.id] || 0;
-        const ownedLabel = owned > 0 ? `所持 ${owned}` : "未所持";
-        return `
-          <li class="gacha-rate-row">
-            <span class="gacha-rate-name">${escapeHtml(cast ? cast.fullName : row.id)}</span>
-            <span class="gacha-rate-owned">${ownedLabel}</span>
-            <span class="gacha-rate-pct">${formatRate(row.rate)}</span>
-          </li>
-        `;
-      })
-      .join("");
     collectionNodes.pull.disabled = pulls <= 0;
     collectionNodes.pull.textContent = pulls > 0 ? "🔔 女中を招く" : "🔔 権利がありません";
     if (!lastPull) {
@@ -2825,12 +2802,10 @@
     }
     const cast = castById(lastPull.castId);
     if (!cast) return;
-    const headline = lastPull.isDuplicate ? `所持 ×${lastPull.copies}` : "初めての出仕です";
     collectionNodes.result.innerHTML = `
       <article class="gacha-result-card">
         ${miniPortraitHTML(cast)}
         <div>
-          <p class="gacha-result-kicker">${escapeHtml(headline)}</p>
           <h3 class="owned-card-name">${escapeHtml(cast.fullName)}</h3>
           <p class="owned-card-stats">${escapeHtml(statLine(cast))}</p>
           <p class="owned-card-trait"><strong>【${escapeHtml(cast.traitName)}】</strong> ${escapeHtml(cast.traitDesc)}</p>
@@ -2897,11 +2872,9 @@
         <header class="collection-header">
           <p class="modal-subtitle">― 狭間より招く ―</p>
           <h2 class="modal-title">誘魅を招く</h2>
-          <p class="collection-lead" id="gacha-lead"></p>
+          <p class="collection-lead" id="gacha-lead">狭間の向こうから、女中がひとり訪れます。誰が来るかは、招くまで分かりません。</p>
           <p class="gacha-pull-count" id="gacha-pull-count"></p>
         </header>
-        <ul class="gacha-rates" id="gacha-rates" aria-label="いまの排出率"></ul>
-        <p class="collection-lead">確率は毎回同じです。銀・あんのん・紫苑が各1/3（表示は33.3%）です。所持していても、その確率のまま出ます。</p>
         <div id="gacha-result" class="gacha-result" aria-live="polite"></div>
         <div class="collection-actions">
           <button type="button" class="btn-primary" id="btn-gacha-pull">🔔 女中を招く</button>
@@ -2921,9 +2894,7 @@
       save: deck.querySelector("#btn-deck-save"),
       transferStatus: deck.querySelector("#save-transfer-status"),
       importText: deck.querySelector("#save-import-text"),
-      gachaLead: gacha.querySelector("#gacha-lead"),
       pullCount: gacha.querySelector("#gacha-pull-count"),
-      rates: gacha.querySelector("#gacha-rates"),
       result: gacha.querySelector("#gacha-result"),
       pull: gacha.querySelector("#btn-gacha-pull")
     };
