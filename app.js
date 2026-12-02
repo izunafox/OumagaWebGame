@@ -349,7 +349,7 @@
 
   /**
    * 排出率は所持に関係なく常に等分。銀・あんのん・紫苑が各1/3。
-   * 所持済みが出ても山札には入らず、結果はハズレになる。
+   * 重なっても同じように女中を表示し、所持枚数だけ記録する。山札には1名まで。
    */
   function currentGachaRates() {
     const table = gachaTable();
@@ -2799,7 +2799,7 @@
     const pulls = playerSave.gachaPulls || 0;
     const rates = currentGachaRates();
     collectionNodes.gachaLead.textContent =
-      "銀・あんのん・紫苑が、所持に関係なく各1/3で出ます。すでに所持している女中はハズレです。ハズレは記録に残りますが、山札には入りません。";
+      "銀・あんのん・紫苑が、所持に関係なく各1/3で出ます。重なった分は所持枚数として記録されます。山札に入れられるのは、同じ誘魅につき1名です。";
     collectionNodes.pullCount.textContent = `招く権利：${pulls} 回 ／ 守り抜いた夜：${playerSave.clearCount || 0}`;
     collectionNodes.rates.innerHTML = rates
       .map((row) => {
@@ -2825,17 +2825,13 @@
     }
     const cast = castById(lastPull.castId);
     if (!cast) return;
-    const headline = lastPull.isDuplicate ? "ハズレ" : "初めての出仕です";
-    const detail = lastPull.isDuplicate
-      ? `「${cast.fullName}」はすでに所持しています。山札には入りません（記録上の所持 ${lastPull.copies}）。`
-      : "山札を組むから、10名の中へ加えられます。";
+    const headline = lastPull.isDuplicate ? `所持 ×${lastPull.copies}` : "初めての出仕です";
     collectionNodes.result.innerHTML = `
-      <article class="gacha-result-card${lastPull.isDuplicate ? " is-miss" : ""}">
+      <article class="gacha-result-card">
         ${miniPortraitHTML(cast)}
         <div>
-          <p class="gacha-result-kicker${lastPull.isDuplicate ? " gacha-result-miss" : ""}">${escapeHtml(headline)}</p>
+          <p class="gacha-result-kicker">${escapeHtml(headline)}</p>
           <h3 class="owned-card-name">${escapeHtml(cast.fullName)}</h3>
-          <p class="owned-card-trait">${escapeHtml(detail)}</p>
           <p class="owned-card-stats">${escapeHtml(statLine(cast))}</p>
           <p class="owned-card-trait"><strong>【${escapeHtml(cast.traitName)}】</strong> ${escapeHtml(cast.traitDesc)}</p>
         </div>
@@ -2860,7 +2856,7 @@
         <header class="collection-header">
           <p class="modal-subtitle">― 帳場の山札 ―</p>
           <h2 class="modal-title">山札を組む</h2>
-          <p class="collection-lead">所持している誘魅から、ちょうど10名の山札を組みます。同じ誘魅は1名までです。ガチャで同じ女中が重なってもハズレになり、山札にはもう1人入りません。</p>
+          <p class="collection-lead">所持している誘魅から、ちょうど10名の山札を組みます。同じ誘魅は1名までです。所持が重なっても、山札に入れるのは1名です。</p>
         </header>
         <div class="deck-slots" id="deck-slots"></div>
         <p id="deck-validation" class="deck-validation" role="status"></p>
