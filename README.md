@@ -58,8 +58,11 @@
 OumagaWebGame/
 ├── index.html   # メインHTML（タイトル画面、手引書、帳場メイン画面、カットイン、モーダル定義）
 ├── style.css    # スタイルシート（和風ダークテーマ、アニメーション、レスポンシブ対応）
-├── data.js      # ゲームデータ定義（基本設定、お座敷、誘魅巫女13名、来訪者10種、掛け合いセリフ等）
+├── data.js      # ゲームデータ定義（基本設定、お座敷、誘魅巫女、来訪者、掛け合いセリフ等）
+├── password.js  # 短いパスワードでのセーブ控え
 ├── app.js       # ゲーム進行ロジック（手札ドロー、配置・判定処理、UI描画、背景パーティクル演出）
+├── sheet-data/  # シートから書き出した cards.csv / lines.csv
+├── scripts/     # CSV を data.js に戻すスクリプト
 └── image/       # キャスト立ち絵・画像アセット格納ディレクトリ
 ```
 
@@ -83,6 +86,28 @@ python -m http.server 8000
 npx serve .
 ```
 起動後、ブラウザで `http://localhost:8000` にアクセスしてください。
+
+### 3. カードとセリフをシートから反映する
+誘魅の数値とセリフは、Google シートの「カード一覧」「セリフ」で編集できます。反映するときは、各タブを **CSV（UTF-8）** で書き出し、次のファイルに上書きしてからスクリプトを実行します。
+
+- `sheet-data/cards.csv` … タブ「カード一覧」
+- `sheet-data/lines.csv` … タブ「セリフ」
+
+```bash
+node scripts/sheet-to-data.js --check   # 上書きせず、今の data.js と一致するか確認
+node scripts/sheet-to-data.js           # data.js の誘魅とセリフだけを更新
+node scripts/sheet-to-data.js --export  # 今の data.js から CSV を作り直す
+```
+
+客室・来訪者・ゲーム設定はシートの対象外なので、そのまま残ります。`imagePath` はシートの値をそのまま使い、画像ファイルは追加も変更もしません。
+
+カード一覧の列は `キャラID,名前,title,fullName,backgroundKanji,話術,神楽,座興,traitName,traitDesc,passiveType,passiveValue,cooldownTurns,isSpecialSSR,deploySpiritCost,入手方法,gachaWeight,imagePath,accentColor,状態,メモ` です。入手方法は「初期所持」か「招き（ガチャ）」です。
+
+セリフの列は `キャラID,キャラ名,sourceKey,場面,対象客,話者,番号,セリフ本文,仮フラグ,メモ` です。`sourceKey` は `quote`、`endingQuotes.true`（`normal` / `bad`）、`hospitalityDialogues.defaultCastLine`、`hospitalityDialogues.byVisitor.vis_patron.castLine` のような形です。`visitorLine` と `narration` も同じ形で書けます。`defaultCastLine` だけでも読めます。
+
+状態が「実装済み」か「追加予定」（空欄も実装済みと同じ）の行だけを取り込みます。「制作中」と「保留」はスキップします。それ以外の状態はエラーです。キャラIDの重複、必須項目の抜け、数値でない能力値、未知のキャラIDや客人IDもエラーです。未知の `passiveType` は警告だけ出して取り込みます。効果を出すには `app.js` 側の対応が別途必要です。
+
+新しいキャラIDは、パスワードの並び（`password.js` の `CAST_IDS`）の末尾に追加します。並び替えや削除はしません。山札の番号は4ビットで、15は空枠に使っているため、登録できるのは15名までです。それを超えるとエラーになり、ビット数を広げる変更が必要です。
 
 ---
 
