@@ -241,7 +241,7 @@ window.GAME_DATA = {
       title: "強キ鬼女中",
       fullName: "女中・月下香",
       kanjiWatermark: "香",
-      imagePath: "image/gekkakou.png?v=20261201_1",
+      imagePath: "image/gekkakou.png?v=20261207_1",
       accentColor: "#c92a42",
       stats: {
         talk: 2,
@@ -371,7 +371,7 @@ window.GAME_DATA = {
       title: "紫陽花女中",
       fullName: "女中・四葩",
       kanjiWatermark: "葩",
-      imagePath: "image/yohira.png?v=20261201_1",
+      imagePath: "image/yohira.png?v=20261207_1",
       accentColor: "#6a60a9",
       stats: {
         talk: 2,
