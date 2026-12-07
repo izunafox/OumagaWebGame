@@ -102,6 +102,34 @@ assert(!fixed.deck.includes("cast_gin"), "unowned card removed");
 assert(fixed.gachaPulls === 1 && fixed.clearCount === 1, "progress kept");
 
 const plainLength = password.canonicalPassword(initialCode).length;
+const LEGACY_DEFAULT = "432JA-6432J-A6422-2236F-4RH4A-2228T";
+const legacy = password.normalizePasswordSave(password.decodeSavePassword(LEGACY_DEFAULT));
+assert(legacy && sameSave(initial, legacy), "legacy default password still decodes");
+const legacyRaw = password.canonicalPassword(LEGACY_DEFAULT);
+const legacyBroken = (legacyRaw[0] === "2" ? "3" : "2") + legacyRaw.slice(1);
+assert(password.decodeSavePassword(legacyBroken) === null, "legacy typo rejected");
+
+const withNew = {
+  owned: Object.assign({}, initial.owned, { cast_lily: 2 }),
+  deck: initial.deck.slice(0, 9).concat(["cast_lily"]),
+  gachaPulls: 3,
+  clearCount: 4,
+  tutorialSeen: true
+};
+const newCode = password.encodeSavePassword(withNew);
+assert(password.canonicalPassword(newCode).length === 100, "version 2 length");
+assert(sameSave(withNew, password.decodeSavePassword(newCode)), "version 2 round trip");
+assert((password.decodeSavePassword(LEGACY_DEFAULT).owned.cast_lily || 0) === 0, "new casts default to 0");
+
+const fs = require("fs");
+const path = require("path");
+const gameSource = fs.readFileSync(path.join(__dirname, "..", "data.js"), "utf8");
+const game = new Function("window", `${gameSource}\nreturn window.GAME_DATA;`)({});
+const pool = game.casts
+  .filter((cast) => cast.pool === "gacha" && cast.gachaEnabled !== false && cast.gachaWeight !== 0)
+  .map((cast) => cast.id);
+assert(pool.join(",") === "cast_gin,cast_annon,cast_shion", `gacha pool is ${pool.join(",")}`);
+
 console.log("DEFAULT", initialCode);
 console.log("LENGTH", plainLength);
 console.log("ok");

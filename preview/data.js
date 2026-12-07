@@ -129,7 +129,7 @@ window.GAME_DATA = {
     }
   ],
 
-  // 誘魅巫女（全13名）。pool を書かない者は初期所持。pool: "gacha" は招き（ガチャ）でのみ加わる。
+  // 誘魅巫女。pool を書かない者は初期所持。pool: "gacha" は招き。gachaEnabled: false は台詞が入るまで対象外。
   // 画像が未完成の者は imagePath を空にする。新しい画像ファイルは置かない。
   casts: [
     // 1. 女将・常世（SSR特別枠・配置時に雅コスト1）
@@ -475,6 +475,447 @@ window.GAME_DATA = {
         normal: "（仮）「五夜の香が、静かに消えました。また灯しましょう。」",
         bad: "（仮）「香が途切れました。次の夜は、舞台と宴席の両方を見ます。」"
       }
+    },
+    {
+      id: "cast_lily",
+      name: "Lily",
+      title: "仮",
+      fullName: "Lily",
+      kanjiWatermark: "L",
+      imagePath: "",
+      accentColor: "#c47a8a",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_reiral",
+      name: "ReiraL",
+      title: "仮",
+      fullName: "ReiraL",
+      kanjiWatermark: "R",
+      imagePath: "",
+      accentColor: "#6aa8c8",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_ikururu",
+      name: "いくるる",
+      title: "仮",
+      fullName: "いくるる",
+      kanjiWatermark: "い",
+      imagePath: "",
+      accentColor: "#d38b4c",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_enne",
+      name: "えんね",
+      title: "仮",
+      fullName: "えんね",
+      kanjiWatermark: "え",
+      imagePath: "",
+      accentColor: "#7e9a62",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_karaage",
+      name: "からあげ",
+      title: "仮",
+      fullName: "からあげ",
+      kanjiWatermark: "か",
+      imagePath: "",
+      accentColor: "#b08968",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_jagariko",
+      name: "じゃがりこ",
+      title: "仮",
+      fullName: "じゃがりこ",
+      kanjiWatermark: "じ",
+      imagePath: "",
+      accentColor: "#c46b6b",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_jun",
+      name: "じゅん",
+      title: "仮",
+      fullName: "じゅん",
+      kanjiWatermark: "じ",
+      imagePath: "",
+      accentColor: "#8a7bb8",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_hachimitsuum",
+      name: "はちみつうめ",
+      title: "仮",
+      fullName: "はちみつうめ",
+      kanjiWatermark: "は",
+      imagePath: "",
+      accentColor: "#5eaaa0",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_main",
+      name: "まいん",
+      title: "仮",
+      fullName: "まいん",
+      kanjiWatermark: "ま",
+      imagePath: "",
+      accentColor: "#d4a24c",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_makia",
+      name: "まきあ＊",
+      title: "仮",
+      fullName: "まきあ＊",
+      kanjiWatermark: "ま",
+      imagePath: "",
+      accentColor: "#9a6b8a",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_misa",
+      name: "みさ",
+      title: "仮",
+      fullName: "みさ",
+      kanjiWatermark: "み",
+      imagePath: "",
+      accentColor: "#6b8f71",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_myao",
+      name: "みゃお",
+      title: "仮",
+      fullName: "みゃお",
+      kanjiWatermark: "み",
+      imagePath: "",
+      accentColor: "#c08060",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_merufia",
+      name: "めるふぃあ",
+      title: "仮",
+      fullName: "めるふぃあ",
+      kanjiWatermark: "め",
+      imagePath: "",
+      accentColor: "#7a90b8",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_moru",
+      name: "もる(兎",
+      title: "仮",
+      fullName: "もる(兎",
+      kanjiWatermark: "も",
+      imagePath: "",
+      accentColor: "#a37a5a",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_youmai",
+      name: "ようまい",
+      title: "仮",
+      fullName: "ようまい",
+      kanjiWatermark: "よ",
+      imagePath: "",
+      accentColor: "#b86b8a",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_warin",
+      name: "わりん",
+      title: "仮",
+      fullName: "わりん",
+      kanjiWatermark: "わ",
+      imagePath: "",
+      accentColor: "#6a9a8a",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_saotomesupia",
+      name: "早乙女すぴあ",
+      title: "仮",
+      fullName: "早乙女すぴあ",
+      kanjiWatermark: "早",
+      imagePath: "",
+      accentColor: "#c4a07a",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_muzukashishugi",
+      name: "難ししゅぎ",
+      title: "仮",
+      fullName: "難ししゅぎ",
+      kanjiWatermark: "難",
+      imagePath: "",
+      accentColor: "#8a6aa8",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_kineka",
+      name: "来寝花",
+      title: "仮",
+      fullName: "来寝花",
+      kanjiWatermark: "来",
+      imagePath: "",
+      accentColor: "#5a8a6a",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_wasu",
+      name: "輪巣",
+      title: "仮",
+      fullName: "輪巣",
+      kanjiWatermark: "輪",
+      imagePath: "",
+      accentColor: "#b85a5a",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
+    },
+    {
+      id: "cast_ouka",
+      name: "櫻花",
+      title: "仮",
+      fullName: "櫻花",
+      kanjiWatermark: "櫻",
+      imagePath: "",
+      accentColor: "#c47a4a",
+      pool: "gacha",
+      gachaWeight: 0,
+      gachaEnabled: false,
+      stats: {
+        talk: 2,
+        dance: 2,
+        party: 2
+      },
+      passiveType: "",
+      traitName: "仮",
+      traitDesc: "仮",
+      cooldownTurns: 0
     }
   ],
 

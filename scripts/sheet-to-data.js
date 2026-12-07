@@ -41,7 +41,8 @@ const CARD_HEADERS = [
   "状態",
   "メモ",
   "fatigueTurns",
-  "fatiguePenalty"
+  "fatiguePenalty",
+  "gachaEnabled"
 ];
 
 const LINE_HEADERS = [
@@ -96,6 +97,7 @@ const MANAGED_CAST_KEYS = new Set([
   "cooldownTurns",
   "pool",
   "gachaWeight",
+  "gachaEnabled",
   "quote",
   "endingQuotes",
   "fatigueTurns",
@@ -109,7 +111,7 @@ const LEGACY_EASY_COLUMNS = [
   "易しいpassiveType"
 ];
 const STAT_TOTAL_LIMIT = 6;
-const MAX_CASTS = 15;
+const MAX_CASTS = 64;
 
 function loadGame(filePath) {
   const source = fs.readFileSync(filePath || DATA_PATH, "utf8");
@@ -290,10 +292,11 @@ function exportSheets(game) {
     gachaWeight: cast.pool === "gacha" ? (cast.gachaWeight == null ? 1 : cast.gachaWeight) : "",
     imagePath: cast.imagePath || "",
     accentColor: cast.accentColor || "",
-    状態: "実装済み",
+    状態: cast.gachaEnabled === false ? "追加予定" : "実装済み",
     メモ: "",
     fatigueTurns: cast.fatigueTurns == null ? "" : cast.fatigueTurns,
-    fatiguePenalty: cast.fatiguePenalty == null ? "" : cast.fatiguePenalty
+    fatiguePenalty: cast.fatiguePenalty == null ? "" : cast.fatiguePenalty,
+    gachaEnabled: cast.pool !== "gacha" ? "" : (cast.gachaEnabled === false ? "0" : "1")
   }));
   const lines = [];
   game.casts.forEach((cast) => {
@@ -399,7 +402,7 @@ function buildFromSheets(game) {
     const fullName = requireText(row, "fullName", errors);
     const traitName = requireText(row, "traitName", errors);
     const traitDesc = requireText(row, "traitDesc", errors);
-    const passiveType = requireText(row, "passiveType", errors);
+    const passiveType = String(row.passiveType || "").trim();
     const talk = requireNumber(row, "話術", errors);
     const dance = requireNumber(row, "神楽", errors);
     const party = requireNumber(row, "座興", errors);
@@ -455,6 +458,11 @@ function buildFromSheets(game) {
     if (obtain === "招き（ガチャ）") {
       cast.pool = "gacha";
       cast.gachaWeight = gachaWeight == null ? 1 : gachaWeight;
+      const enabledCell = String(row.gachaEnabled == null ? "" : row.gachaEnabled).trim();
+      if (enabledCell === "0" || enabledCell === "false" || cast.gachaWeight === 0) {
+        cast.gachaEnabled = false;
+        cast.gachaWeight = 0;
+      }
     }
     included.push(cast);
   });
@@ -504,7 +512,7 @@ function buildFromSheets(game) {
   });
 
   included.forEach((cast) => {
-    if (!cast.quote) errors.push(`${cast.id}: 口上（quote）がありません。`);
+    if (!cast.quote) cast.quote = "";
   });
 
   const passwordIds = readPasswordCastIds();
@@ -513,7 +521,7 @@ function buildFromSheets(game) {
     if (nextIds.includes(cast.id)) return;
     if (nextIds.length >= MAX_CASTS) {
       errors.push(
-        `新しいキャラID「${cast.id}」をパスワードに追加できません。山札の番号は4ビットで、15は空枠に使っているため、登録できるのは${MAX_CASTS}名までです。bit 数を広げる変更が必要です。`
+        `新しいキャラID「${cast.id}」をパスワードに追加できません。登録できるのは${MAX_CASTS}名までです。枠を広げる変更が必要です。`
       );
       return;
     }
@@ -569,6 +577,10 @@ function canonCast(cast) {
   if (cast.pool === "gacha") {
     out.pool = "gacha";
     out.gachaWeight = cast.gachaWeight == null ? 1 : cast.gachaWeight;
+    if (cast.gachaEnabled === false || out.gachaWeight === 0) {
+      out.gachaEnabled = false;
+      out.gachaWeight = 0;
+    }
   }
   return out;
 }
@@ -634,7 +646,9 @@ function emitCast(cast) {
   push("cooldownTurns", String(cast.cooldownTurns || 0));
   if (cast.pool === "gacha") {
     push("pool", jsString("gacha"));
-    push("gachaWeight", String(cast.gachaWeight == null ? 1 : cast.gachaWeight));
+    const hidden = cast.gachaEnabled === false || cast.gachaWeight === 0;
+    push("gachaWeight", String(hidden ? 0 : (cast.gachaWeight == null ? 1 : cast.gachaWeight)));
+    if (hidden) push("gachaEnabled", "false");
   }
   Object.keys(extraCastFields(cast)).forEach((key) => {
     push(key, JSON.stringify(cast[key]));
