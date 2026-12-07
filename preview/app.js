@@ -137,6 +137,13 @@
     return DATA.casts.filter((cast) => cast.pool === "gacha");
   }
 
+  function isPullableGachaCast(cast) {
+    if (!cast || cast.pool !== "gacha") return false;
+    if (cast.gachaEnabled === false) return false;
+    if (cast.gachaWeight === 0) return false;
+    return true;
+  }
+
   function castById(id) {
     return DATA.casts.find((cast) => cast.id === id) || null;
   }
@@ -346,7 +353,7 @@
   }
 
   function gachaTable() {
-    return gachaCasts().map((cast) => ({
+    return DATA.casts.filter(isPullableGachaCast).map((cast) => ({
       id: cast.id,
       weight: cast.gachaWeight > 0 ? cast.gachaWeight : 1
     }));
@@ -2909,7 +2916,7 @@
       .join("");
 
     const ownedCards = DATA.casts.filter((cast) => (playerSave.owned[cast.id] || 0) > 0);
-    const locked = gachaCasts().filter((cast) => (playerSave.owned[cast.id] || 0) <= 0);
+    const locked = DATA.casts.filter((cast) => isPullableGachaCast(cast) && (playerSave.owned[cast.id] || 0) <= 0);
     const cardsHTML = ownedCards
       .map((cast) => {
         const owned = playerSave.owned[cast.id] || 0;
