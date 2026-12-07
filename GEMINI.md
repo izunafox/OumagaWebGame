@@ -26,6 +26,36 @@ Gemini CLI や他のエージェントは、誘魅の数値を変える前にこ
 
 ## パスワードと公開
 
-- `password.js` の `CAST_IDS` は順番を変えない。足すだけ。山札の番号は4ビットで、15は空枠なので15名まで。
+- `password.js` の `CAST_IDS` は順番を変えない。足すだけ。形式2は64名まで（山札の空枠は127）。古い30文字のパスワード（形式1）も読め、そこに無い女中の所持は0です。
 - 公開サイトは `devmain` のルート（GitHub Pages）。`preview/` は PR ブランチの遊べるファイルのスナップショットで、セーブ鍵は `oumagatoki-save-preview` など別にする。
 - PR #5 は、依頼があるまでマージしない。
+
+## 招きに出していない女中
+
+台詞が入るまで `gachaEnabled: false` かつ `gachaWeight: 0`。ガチャの抽選にも、未所持の一覧にも出さない。台詞が揃い、オーナーが公開すると言ったら `gachaEnabled` を外す（または `1`）かつ `gachaWeight` を `1` にする。
+
+| ID | 名前 |
+| :--- | :--- |
+| cast_lily | Lily |
+| cast_reiral | ReiraL |
+| cast_ikururu | いくるる |
+| cast_enne | えんね |
+| cast_karaage | からあげ |
+| cast_jagariko | じゃがりこ |
+| cast_jun | じゅん |
+| cast_hachimitsuum | はちみつうめ |
+| cast_main | まいん |
+| cast_makia | まきあ＊ |
+| cast_misa | みさ |
+| cast_myao | みゃお |
+| cast_merufia | めるふぃあ |
+| cast_moru | もる(兎 |
+| cast_youmai | ようまい |
+| cast_warin | わりん |
+| cast_saotomesupia | 早乙女すぴあ |
+| cast_muzukashishugi | 難ししゅぎ |
+| cast_kineka | 来寝花 |
+| cast_wasu | 輪巣 |
+| cast_ouka | 櫻花 |
+
+能力はみな 2/2/2、特性なし、画像なし、入手は招き（まだ非公開）。いさみは銀の別名なので足していない。
