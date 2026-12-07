@@ -47,7 +47,7 @@
     "cast_saotomesupia",
     "cast_muzukashishugi",
     "cast_kineka",
-    "cast_wasu",
+    "cast_rinne",
     "cast_ouka"
   ];
   const STARTER_IDS = CAST_IDS.slice(0, 10);

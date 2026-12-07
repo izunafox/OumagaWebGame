@@ -55,7 +55,7 @@ Gemini CLI や他のエージェントは、誘魅の数値を変える前にこ
 | cast_saotomesupia | 早乙女すぴあ |
 | cast_muzukashishugi | 難ししゅぎ |
 | cast_kineka | 来寝花 |
-| cast_wasu | 輪巣 |
+| cast_rinne | 輪廻 |
 | cast_ouka | 櫻花 |
 
 能力はみな 2/2/2、特性なし、画像なし、入手は招き（まだ非公開）。いさみは銀の別名なので足していない。

@@ -876,10 +876,10 @@ window.GAME_DATA = {
       cooldownTurns: 0
     },
     {
-      id: "cast_wasu",
-      name: "輪巣",
+      id: "cast_rinne",
+      name: "輪廻",
       title: "仮",
-      fullName: "輪巣",
+      fullName: "輪廻",
       kanjiWatermark: "輪",
       imagePath: "",
       accentColor: "#b85a5a",
