@@ -128,7 +128,75 @@ const game = new Function("window", `${gameSource}\nreturn window.GAME_DATA;`)({
 const pool = game.casts
   .filter((cast) => cast.pool === "gacha" && cast.gachaEnabled !== false && cast.gachaWeight !== 0)
   .map((cast) => cast.id);
-assert(pool.join(",") === "cast_gin,cast_annon,cast_shion", `gacha pool is ${pool.join(",")}`);
+const expectedPool = [
+  "cast_gin",
+  "cast_annon",
+  "cast_shion",
+  "cast_lily",
+  "cast_ikururu",
+  "cast_karaage",
+  "cast_misa",
+  "cast_myao",
+  "cast_moru",
+  "cast_kineka",
+  "cast_rinne"
+];
+assert(pool.join(",") === expectedPool.join(","), `gacha pool is ${pool.join(",")}`);
+const stillHidden = [
+  "cast_reiral",
+  "cast_enne",
+  "cast_jagariko",
+  "cast_jun",
+  "cast_hachimitsuum",
+  "cast_main",
+  "cast_makia",
+  "cast_merufia",
+  "cast_youmai",
+  "cast_warin",
+  "cast_saotomesupia",
+  "cast_muzukashishugi",
+  "cast_ouka"
+];
+stillHidden.forEach((id) => {
+  const cast = game.casts.find((item) => item.id === id);
+  assert(cast && cast.gachaEnabled === false && cast.gachaWeight === 0, `${id} should stay hidden`);
+});
+assert(password.CAST_IDS.join(",") === [
+  "cast_tokoyo",
+  "cast_haruka",
+  "cast_naraku",
+  "cast_marin",
+  "cast_gekkakou",
+  "cast_tamamo",
+  "cast_rucha",
+  "cast_nyaru",
+  "cast_labo",
+  "cast_yohira",
+  "cast_gin",
+  "cast_annon",
+  "cast_shion",
+  "cast_lily",
+  "cast_reiral",
+  "cast_ikururu",
+  "cast_enne",
+  "cast_karaage",
+  "cast_jagariko",
+  "cast_jun",
+  "cast_hachimitsuum",
+  "cast_main",
+  "cast_makia",
+  "cast_misa",
+  "cast_myao",
+  "cast_merufia",
+  "cast_moru",
+  "cast_youmai",
+  "cast_warin",
+  "cast_saotomesupia",
+  "cast_muzukashishugi",
+  "cast_kineka",
+  "cast_rinne",
+  "cast_ouka"
+].join(","), "CAST_IDS order");
 
 console.log("DEFAULT", initialCode);
 console.log("LENGTH", plainLength);
