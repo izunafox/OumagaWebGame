@@ -238,7 +238,7 @@ window.GAME_DATA = {
       title: "強キ鬼女中",
       fullName: "女中・月下香",
       kanjiWatermark: "香",
-      imagePath: "image/gekkakou.png?v=20261201_1",
+      imagePath: "image/gekkakou.png?v=20261207_1",
       accentColor: "#c92a42",
       stats: {
         talk: 2,
@@ -363,7 +363,7 @@ window.GAME_DATA = {
       title: "紫陽花女中",
       fullName: "女中・四葩",
       kanjiWatermark: "葩",
-      imagePath: "image/yohira.png?v=20261201_1",
+      imagePath: "image/yohira.png?v=20261207_1",
       accentColor: "#6a60a9",
       stats: {
         talk: 2,
@@ -388,7 +388,7 @@ window.GAME_DATA = {
       title: "白銀女中",
       fullName: "女中・銀",
       kanjiWatermark: "銀",
-      imagePath: "",
+      imagePath: "image/isami.png?v=20261213_1",
       accentColor: "#b7c4d4",
       stats: {
         talk: 2,
@@ -415,7 +415,7 @@ window.GAME_DATA = {
       title: "安穏女中",
       fullName: "女中・あんのん",
       kanjiWatermark: "安",
-      imagePath: "",
+      imagePath: "image/annon.png?v=20261213_1",
       accentColor: "#7d9a78",
       stats: {
         talk: 3,
@@ -470,7 +470,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "Lily",
       kanjiWatermark: "L",
-      imagePath: "",
+      imagePath: "image/Lily.png?v=20261213_1",
       accentColor: "#c47a8a",
       stats: {
         talk: 2,
@@ -496,7 +496,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "ReiraL",
       kanjiWatermark: "R",
-      imagePath: "",
+      imagePath: "image/ReiraL.png?v=20261213_1",
       accentColor: "#6aa8c8",
       stats: {
         talk: 2,
@@ -523,7 +523,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "いくるる",
       kanjiWatermark: "い",
-      imagePath: "",
+      imagePath: "image/ikururu.png?v=20261213_1",
       accentColor: "#d38b4c",
       stats: {
         talk: 2,
@@ -549,7 +549,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "えんね",
       kanjiWatermark: "え",
-      imagePath: "",
+      imagePath: "image/enne.png?v=20261213_1",
       accentColor: "#7e9a62",
       stats: {
         talk: 2,
@@ -576,7 +576,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "からあげ",
       kanjiWatermark: "か",
-      imagePath: "",
+      imagePath: "image/karaage.png?v=20261213_1",
       accentColor: "#b08968",
       stats: {
         talk: 2,
@@ -602,7 +602,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "じゃがりこ",
       kanjiWatermark: "じ",
-      imagePath: "",
+      imagePath: "image/jagariko.png?v=20261213_1",
       accentColor: "#c46b6b",
       stats: {
         talk: 2,
@@ -629,7 +629,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "じゅん",
       kanjiWatermark: "じ",
-      imagePath: "",
+      imagePath: "image/jun.png?v=20261213_1",
       accentColor: "#8a7bb8",
       stats: {
         talk: 2,
@@ -656,7 +656,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "はちみつうめ",
       kanjiWatermark: "は",
-      imagePath: "",
+      imagePath: "image/hachimitsuume.png?v=20261213_1",
       accentColor: "#5eaaa0",
       stats: {
         talk: 2,
@@ -683,7 +683,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "まいん",
       kanjiWatermark: "ま",
-      imagePath: "",
+      imagePath: "image/main.png?v=20261213_1",
       accentColor: "#d4a24c",
       stats: {
         talk: 2,
@@ -710,7 +710,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "まきあ＊",
       kanjiWatermark: "ま",
-      imagePath: "",
+      imagePath: "image/makia.png?v=20261213_1",
       accentColor: "#9a6b8a",
       stats: {
         talk: 2,
@@ -737,7 +737,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "みさ",
       kanjiWatermark: "み",
-      imagePath: "",
+      imagePath: "image/misa.png?v=20261213_1",
       accentColor: "#6b8f71",
       stats: {
         talk: 2,
@@ -763,7 +763,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "みゃお",
       kanjiWatermark: "み",
-      imagePath: "",
+      imagePath: "image/myao.png?v=20261213_1",
       accentColor: "#c08060",
       stats: {
         talk: 2,
@@ -789,7 +789,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "めるふぃあ",
       kanjiWatermark: "め",
-      imagePath: "",
+      imagePath: "image/merufia.png?v=20261213_1",
       accentColor: "#7a90b8",
       stats: {
         talk: 2,
@@ -816,7 +816,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "もる(兎",
       kanjiWatermark: "も",
-      imagePath: "",
+      imagePath: "image/moru.png?v=20261213_1",
       accentColor: "#a37a5a",
       stats: {
         talk: 2,
@@ -842,7 +842,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "ようまい",
       kanjiWatermark: "よ",
-      imagePath: "",
+      imagePath: "image/youmai.png?v=20261213_1",
       accentColor: "#b86b8a",
       stats: {
         talk: 2,
@@ -869,7 +869,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "わりん",
       kanjiWatermark: "わ",
-      imagePath: "",
+      imagePath: "image/warin.png?v=20261213_1",
       accentColor: "#6a9a8a",
       stats: {
         talk: 2,
@@ -896,7 +896,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "早乙女すぴあ",
       kanjiWatermark: "早",
-      imagePath: "",
+      imagePath: "image/saotomesupia.png?v=20261213_1",
       accentColor: "#c4a07a",
       stats: {
         talk: 2,
@@ -923,7 +923,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "難ししゅぎ",
       kanjiWatermark: "難",
-      imagePath: "",
+      imagePath: "image/muzukashishugi.png?v=20261213_1",
       accentColor: "#8a6aa8",
       stats: {
         talk: 2,
@@ -950,7 +950,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "来寝花",
       kanjiWatermark: "来",
-      imagePath: "",
+      imagePath: "image/kineka.png?v=20261213_1",
       accentColor: "#5a8a6a",
       stats: {
         talk: 2,
@@ -976,7 +976,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "輪廻",
       kanjiWatermark: "輪",
-      imagePath: "",
+      imagePath: "image/rinne.png?v=20261213_1",
       accentColor: "#b85a5a",
       stats: {
         talk: 2,
@@ -1002,7 +1002,7 @@ window.GAME_DATA = {
       title: "仮",
       fullName: "櫻花",
       kanjiWatermark: "櫻",
-      imagePath: "",
+      imagePath: "image/ouka.png?v=20261213_1",
       accentColor: "#c47a4a",
       stats: {
         talk: 2,
