@@ -455,7 +455,8 @@ window.GAME_DATA = {
       traitDesc: "「大広間・神楽舞台」か「彼岸月見の宴席」に置くと、得意でないほうの【神楽】か【座興】にも+1される",
       cooldownTurns: 0,
       pool: "gacha",
-      gachaWeight: 1,
+      gachaWeight: 0,
+      gachaEnabled: false,
       quote: "（仮）「紫苑でございます。神楽のあとにも、宴の香が残るように。どうぞお任せください」",
       endingQuotes: {
         true: "（仮）「舞台にも宴席にも、香が残りました。良い夜でございます。」",

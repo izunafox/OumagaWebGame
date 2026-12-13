@@ -131,7 +131,6 @@ const pool = game.casts
 const expectedPool = [
   "cast_gin",
   "cast_annon",
-  "cast_shion",
   "cast_lily",
   "cast_ikururu",
   "cast_karaage",
@@ -143,6 +142,7 @@ const expectedPool = [
 ];
 assert(pool.join(",") === expectedPool.join(","), `gacha pool is ${pool.join(",")}`);
 const stillHidden = [
+  "cast_shion",
   "cast_reiral",
   "cast_enne",
   "cast_jagariko",
