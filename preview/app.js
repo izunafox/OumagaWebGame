@@ -2982,13 +2982,24 @@
       }
     }
     if (!lastPull) {
+      if (collectionNodes.gachaShare) {
+        collectionNodes.gachaShare.classList.add("is-hidden");
+      }
       collectionNodes.result.innerHTML = pulls > 0
         ? `<p class="gacha-result-empty">権利を1つ使って、女中を1名招きます。</p>`
         : `<p class="gacha-result-empty">五夜を、評判と雅が残ったまま終えると権利を1つ得ます。悪い結末では得られません。</p>`;
       return;
     }
     const cast = castById(lastPull.castId);
-    if (!cast) return;
+    if (!cast) {
+      if (collectionNodes.gachaShare) {
+        collectionNodes.gachaShare.classList.add("is-hidden");
+      }
+      return;
+    }
+    if (collectionNodes.gachaShare) {
+      collectionNodes.gachaShare.classList.remove("is-hidden");
+    }
     collectionNodes.result.innerHTML = `
       <article class="gacha-result-card">
         ${miniPortraitHTML(cast)}
@@ -3099,6 +3110,9 @@
         </div>
         <div class="collection-actions">
           <button type="button" class="btn-primary" id="btn-gacha-pull">🔔 女中を招く</button>
+          <button type="button" class="btn-x-share is-hidden" id="btn-gacha-share">
+            <span class="x-logo" aria-hidden="true">𝕏</span> 招いた誘魅をXで呟く
+          </button>
           <button type="button" class="btn-secondary" id="btn-gacha-back">戻る</button>
         </div>
       </div>
@@ -3122,7 +3136,8 @@
       gachaPasswordDisplay: gacha.querySelector("#gacha-password-display"),
       pullCount: gacha.querySelector("#gacha-pull-count"),
       result: gacha.querySelector("#gacha-result"),
-      pull: gacha.querySelector("#btn-gacha-pull")
+      pull: gacha.querySelector("#btn-gacha-pull"),
+      gachaShare: gacha.querySelector("#btn-gacha-share")
     };
 
     deck.addEventListener("click", (event) => {
@@ -3286,6 +3301,23 @@
       if (dom.btnEndingGacha && !dom.btnEndingGacha.classList.contains("is-hidden")) {
         dom.btnEndingGacha.textContent = `🔔 誘魅を招く（${playerSave.gachaPulls}）`;
       }
+    });
+
+    gacha.querySelector("#btn-gacha-share").addEventListener("click", () => {
+      if (!lastPull) return;
+      const cast = castById(lastPull.castId);
+      if (!cast) return;
+      const shareLines = [
+        `【逢曲時 帳場録 ― 誘魅を招く ―】`,
+        `狭間の向こうから「${cast.fullName}」を招きました！`,
+        cast.quote ? `${cast.quote}` : "",
+        `#逢曲時 #逢曲時帳場録`
+      ].filter(Boolean);
+      const shareUrl = getGameShareUrl();
+      const tweetIntent = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
+        shareLines.join("\n")
+      )}&url=${encodeURIComponent(shareUrl)}`;
+      window.open(tweetIntent, "_blank", "noopener,noreferrer");
     });
 
     gacha.querySelector("#btn-gacha-back").addEventListener("click", () => {
